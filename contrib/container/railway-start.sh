@@ -15,14 +15,14 @@ cd /home/inventree
 # Ensure database migrations are applied and static files (including plugin
 # assets) are collected. Retry until the database service is reachable.
 for attempt in $(seq 1 60); do
-    if invoke update --skip-backup; then
+    if invoke migrate && invoke static; then
         break
     fi
     if [ "$attempt" = "60" ]; then
-        echo "ERROR: InvenTree update failed after 60 attempts"
+        echo "ERROR: InvenTree database/static setup failed after 60 attempts"
         exit 1
     fi
-    echo "WARNING: Update failed (attempt $attempt/60) - retrying in 10 seconds..."
+    echo "WARNING: Setup failed (attempt $attempt/60) - retrying in 10 seconds..."
     sleep 10
 done
 
@@ -44,6 +44,11 @@ for attempt in $(seq 1 90); do
     fi
     sleep 2
 done
+
+# Collect plugin static files now that the plugin registry and database are
+# fully initialised (on a brand-new database the registry is only ready after
+# the web server has started once)
+python3 src/backend/InvenTree/manage.py collectplugins || true
 
 # Start the background worker, restarting it if it exits unexpectedly
 (

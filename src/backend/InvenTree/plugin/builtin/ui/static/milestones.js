@@ -3,6 +3,12 @@
  *
  * Rendered as a plugin route at /web/plugin/milestones/programme
  * Uses the shared React / Mantine globals provided by the InvenTree frontend.
+ *
+ * Features:
+ * - Project programme tracking with milestones (target vs. actual dates, ETA)
+ * - Visual bill-of-components (BOM) list per programme: add / remove / adjust
+ *   quantities from a built-in component catalogue or as custom components
+ * - English / Simplified Chinese interface strings
  */
 
 const React = window.React;
@@ -20,20 +26,23 @@ const STRINGS = {
   en: {
     title: 'Programme Milestones',
     subtitle:
-      'Lightweight project programme tracking: milestones, target vs. actual dates and estimated completion time (ETA).',
+      'Visual project programme tracking: milestones, target vs. actual dates, estimated completion (ETA) and the bill of components for your robot products.',
     newProgramme: 'New Programme',
     editProgramme: 'Edit Programme',
     deleteProgramme: 'Delete Programme',
     addMilestone: 'Add Milestone',
     editMilestone: 'Edit Milestone',
+    addComponent: 'Add Component',
+    editComponent: 'Edit Component',
     refresh: 'Refresh',
     loading: 'Loading...',
     loadError: 'Failed to load programme data',
     saveError: 'Failed to save changes',
     noProgrammes: 'No programmes yet',
     noProgrammesHint:
-      'Create the first programme to start tracking milestones and progress.',
-    noMilestones: 'No milestones have been defined for this programme.',
+      'Create the first programme (for example a robot model) to start tracking milestones, components and progress.',
+    noMilestones: 'No milestones have been defined for this programme yet.',
+    noComponents: 'No components yet — add components from the catalogue below.',
     name: 'Name',
     description: 'Description',
     startDate: 'Start Date',
@@ -45,6 +54,8 @@ const STRINGS = {
     status: 'Status',
     milestone: 'Milestone',
     milestones: 'Milestones',
+    components: 'Components (BOM)',
+    componentCount: '{count} component types · {qty} pcs total',
     variance: 'Variance',
     actions: 'Actions',
     edit: 'Edit',
@@ -54,9 +65,9 @@ const STRINGS = {
     saving: 'Saving...',
     confirmDelete: 'Confirm Delete',
     confirmDeleteProgramme:
-      'Delete this programme and all of its milestones? This cannot be undone.',
-    confirmDeleteMilestone:
-      'Delete this milestone? This cannot be undone.',
+      'Delete this programme and all of its milestones and components? This cannot be undone.',
+    confirmDeleteMilestone: 'Delete this milestone? This cannot be undone.',
+    confirmDeleteComponent: 'Remove this component from the programme?',
     programmes: 'Programmes',
     overallProgress: 'Overall Progress',
     completed: 'Completed',
@@ -89,24 +100,70 @@ const STRINGS = {
     namePlaceholder: 'Programme or milestone name',
     descriptionPlaceholder: 'Optional description...',
     weightedProgressHint:
-      'Progress is the weighted average of milestone progress (completed milestones count as 100%).'
+      'Weighted average of milestone progress (completed = 100%).',
+    quantity: 'Qty',
+    category: 'Category',
+    customComponent: 'Custom Component',
+    chooseCatalogue: 'Add from Component Catalogue',
+    catalogueHint: 'Click a component to add it to the programme:',
+    customHint: 'Or add a custom component:',
+    categoryLabel: 'Category',
+    preset_programmeTemplate: 'Robot Production Programme',
+    robotAvatar: 'Robot programme',
+    cat_body: 'Skin / Exterior',
+    cat_frame: 'Structure / Frame',
+    cat_motion: 'Motion / Actuators',
+    cat_control: 'Control / Electronics',
+    cat_sensor: 'Sensors',
+    cat_power: 'Power / Battery',
+    cat_audio: 'Voice / Audio',
+    cat_thermal: 'Heating / Thermal',
+    cat_light: 'Lighting',
+    cat_packaging: 'Packaging',
+    cat_custom: 'Other',
+    p_silicone_skin: 'Silicone bionic skin',
+    p_internal_frame: 'Internal metal skeleton',
+    p_outer_shell: 'Outer shell structure',
+    p_servo_motor: 'Joint servo motor',
+    p_gearbox: 'Gearbox / transmission',
+    p_ai_board: 'AI main control board',
+    p_harness: 'Wiring harness',
+    p_wifi_bt: 'WiFi / Bluetooth module',
+    p_display: 'Display screen',
+    p_touch_sensor: 'Touch / pressure sensor',
+    p_mic_array: 'Microphone array',
+    p_speaker: 'Speaker',
+    p_voice_module: 'Voice interaction module',
+    p_heating_module: 'Heating module',
+    p_thermostat: 'Thermostat / temp. controller',
+    p_battery_pack: 'Li-ion battery pack',
+    p_charging_module: 'Charging management module',
+    p_led_light: 'LED ambient light',
+    p_fasteners: 'Fasteners / screws',
+    p_waterproof_seal: 'Waterproof seals',
+    p_cooling_fan: 'Cooling fan',
+    p_packaging: 'Packaging box & manual'
   },
   zh: {
-    title: '项目里程碑',
+    title: '项目里程碑 · 部件看板',
     subtitle:
-      '轻量级项目进度看板：里程碑、目标与实际日期对比，以及预计完成时间（ETA）。',
+      '可视化的项目进度看板：里程碑、目标与实际日期对比、预计完成时间（ETA），以及机器人产品的部件清单（BOM）。',
     newProgramme: '新建项目',
     editProgramme: '编辑项目',
     deleteProgramme: '删除项目',
     addMilestone: '添加里程碑',
     editMilestone: '编辑里程碑',
+    addComponent: '添加部件',
+    editComponent: '编辑部件',
     refresh: '刷新',
     loading: '加载中...',
     loadError: '加载项目数据失败',
     saveError: '保存更改失败',
     noProgrammes: '暂无项目',
-    noProgrammesHint: '新建第一个项目，开始跟踪里程碑和进度。',
+    noProgrammesHint:
+      '新建第一个项目（例如一款机器人型号），开始跟踪里程碑、部件与进度。',
     noMilestones: '该项目尚未设置里程碑。',
+    noComponents: '暂无部件 —— 可从下方部件库中点击添加。',
     name: '名称',
     description: '描述',
     startDate: '开始日期',
@@ -118,6 +175,8 @@ const STRINGS = {
     status: '状态',
     milestone: '里程碑',
     milestones: '里程碑',
+    components: '部件清单',
+    componentCount: '{count} 种部件 · 共 {qty} 件',
     variance: '偏差',
     actions: '操作',
     edit: '编辑',
@@ -126,8 +185,9 @@ const STRINGS = {
     save: '保存',
     saving: '保存中...',
     confirmDelete: '确认删除',
-    confirmDeleteProgramme: '确定删除此项目及其所有里程碑吗？此操作无法撤销。',
+    confirmDeleteProgramme: '确定删除此项目及其所有里程碑和部件吗？此操作无法撤销。',
     confirmDeleteMilestone: '确定删除此里程碑吗？此操作无法撤销。',
+    confirmDeleteComponent: '确定从项目中移除此部件吗？',
     programmes: '项目数',
     overallProgress: '总体进度',
     completed: '已完成',
@@ -159,8 +219,49 @@ const STRINGS = {
     notesPlaceholder: '可选备注...',
     namePlaceholder: '项目或里程碑名称',
     descriptionPlaceholder: '可选描述...',
-    weightedProgressHint:
-      '进度按里程碑权重加权计算（已完成的里程碑按 100% 计）。'
+    weightedProgressHint: '按里程碑权重加权计算进度（已完成 = 100%）。',
+    quantity: '数量',
+    category: '类别',
+    customComponent: '自定义部件',
+    chooseCatalogue: '从部件库添加',
+    catalogueHint: '点击下方部件即可添加到项目中：',
+    customHint: '或者添加自定义部件：',
+    categoryLabel: '类别',
+    preset_programmeTemplate: '机器人生产项目',
+    robotAvatar: '机器人项目',
+    cat_body: '表皮 / 外观',
+    cat_frame: '结构 / 骨架',
+    cat_motion: '驱动 / 电机',
+    cat_control: '控制 / 电子',
+    cat_sensor: '传感器',
+    cat_power: '电源 / 电池',
+    cat_audio: '语音 / 音频',
+    cat_thermal: '加热 / 温控',
+    cat_light: '灯光',
+    cat_packaging: '包装',
+    cat_custom: '其他',
+    p_silicone_skin: '硅胶仿生表皮',
+    p_internal_frame: '内部金属骨架',
+    p_outer_shell: '外壳结构件',
+    p_servo_motor: '关节伺服电机',
+    p_gearbox: '减速箱 / 传动组件',
+    p_ai_board: 'AI 主控板',
+    p_harness: '线束',
+    p_wifi_bt: 'WiFi / 蓝牙模块',
+    p_display: '显示屏',
+    p_touch_sensor: '触摸 / 压力传感器',
+    p_mic_array: '麦克风阵列',
+    p_speaker: '扬声器',
+    p_voice_module: '语音交互模块',
+    p_heating_module: '加热模块',
+    p_thermostat: '温控器',
+    p_battery_pack: '锂电池组',
+    p_charging_module: '充电管理模块',
+    p_led_light: 'LED 氛围灯',
+    p_fasteners: '紧固件 / 螺丝',
+    p_waterproof_seal: '防水密封件',
+    p_cooling_fan: '散热风扇',
+    p_packaging: '包装箱 / 说明书'
   }
 };
 
@@ -170,8 +271,73 @@ function getTranslator(context) {
   return (key) => STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key;
 }
 
+function fmt(template, vars) {
+  return String(template).replace(/\{(\w+)\}/g, (match, key) =>
+    vars && key in vars ? String(vars[key]) : match
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Formatting helpers
+// Component catalogue (visual cards)
+// ---------------------------------------------------------------------------
+
+const CATEGORY_META = {
+  body: { icon: '🧴', color: 'pink' },
+  frame: { icon: '🛡️', color: 'gray' },
+  motion: { icon: '🦾', color: 'blue' },
+  control: { icon: '🧠', color: 'indigo' },
+  sensor: { icon: '🧲', color: 'cyan' },
+  power: { icon: '🔋', color: 'green' },
+  audio: { icon: '🔊', color: 'violet' },
+  thermal: { icon: '🌡️', color: 'orange' },
+  light: { icon: '💡', color: 'yellow' },
+  packaging: { icon: '📦', color: 'grape' },
+  custom: { icon: '🔧', color: 'gray' }
+};
+
+const CATEGORY_KEYS = Object.keys(CATEGORY_META);
+
+// Suggested component catalogue for adult / companion robot production.
+// Keys are translation keys (p_*), categories map to CATEGORY_META.
+const COMPONENT_CATALOGUE = [
+  { key: 'p_silicone_skin', category: 'body', icon: '🧴' },
+  { key: 'p_internal_frame', category: 'frame', icon: '🦴' },
+  { key: 'p_outer_shell', category: 'frame', icon: '🛡️' },
+  { key: 'p_servo_motor', category: 'motion', icon: '🦾' },
+  { key: 'p_gearbox', category: 'motion', icon: '⚙️' },
+  { key: 'p_cooling_fan', category: 'motion', icon: '🌀' },
+  { key: 'p_ai_board', category: 'control', icon: '🧠' },
+  { key: 'p_harness', category: 'control', icon: '🧵' },
+  { key: 'p_wifi_bt', category: 'control', icon: '📶' },
+  { key: 'p_display', category: 'control', icon: '🖥️' },
+  { key: 'p_touch_sensor', category: 'sensor', icon: '🧲' },
+  { key: 'p_battery_pack', category: 'power', icon: '🔋' },
+  { key: 'p_charging_module', category: 'power', icon: '🔌' },
+  { key: 'p_mic_array', category: 'audio', icon: '🎙️' },
+  { key: 'p_speaker', category: 'audio', icon: '🔊' },
+  { key: 'p_voice_module', category: 'audio', icon: '🗣️' },
+  { key: 'p_heating_module', category: 'thermal', icon: '🔥' },
+  { key: 'p_thermostat', category: 'thermal', icon: '🌡️' },
+  { key: 'p_led_light', category: 'light', icon: '💡' },
+  { key: 'p_fasteners', category: 'frame', icon: '🔩' },
+  { key: 'p_waterproof_seal', category: 'body', icon: '💧' },
+  { key: 'p_packaging', category: 'packaging', icon: '📦' }
+];
+
+function categoryLabel(category, t) {
+  return t(`cat_${category}`) || category;
+}
+
+function categoryIcon(category) {
+  return CATEGORY_META[category]?.icon || '🔧';
+}
+
+function categoryColor(category) {
+  return CATEGORY_META[category]?.color || 'gray';
+}
+
+// ---------------------------------------------------------------------------
+// Status helpers / formatting
 // ---------------------------------------------------------------------------
 
 const STATUS_COLORS = {
@@ -184,16 +350,38 @@ const STATUS_COLORS = {
   empty: 'gray'
 };
 
+const STATUS_ICONS = {
+  completed: '✓',
+  in_progress: '▶',
+  on_track: '●',
+  due_soon: '◔',
+  overdue: '!',
+  no_target: '○',
+  empty: '○'
+};
+
+const STATUS_HEX = {
+  completed: '#2f9e44',
+  in_progress: '#1971c2',
+  on_track: '#0ca678',
+  due_soon: '#f08c00',
+  overdue: '#e03131',
+  no_target: '#868e96',
+  empty: '#868e96'
+};
+
 function statusLabel(status, t) {
-  return {
-    completed: t('completed'),
-    in_progress: t('inProgress'),
-    on_track: t('onTrack'),
-    due_soon: t('dueSoon'),
-    overdue: t('overdue'),
-    no_target: t('noTarget'),
-    empty: t('empty')
-  }[status] || status;
+  return (
+    {
+      completed: t('completed'),
+      in_progress: t('inProgress'),
+      on_track: t('onTrack'),
+      due_soon: t('dueSoon'),
+      overdue: t('overdue'),
+      no_target: t('noTarget'),
+      empty: t('empty')
+    }[status] || status
+  );
 }
 
 function varianceText(days, t) {
@@ -265,25 +453,51 @@ function isStaffUser(context) {
 function StatusBadge({ status, t }) {
   return h(
     M.Badge,
-    { color: STATUS_COLORS[status] || 'gray', variant: 'light', size: 'sm' },
-    statusLabel(status, t)
+    {
+      color: STATUS_COLORS[status] || 'gray',
+      variant: 'light',
+      size: 'sm',
+      radius: 'sm'
+    },
+    `${STATUS_ICONS[status] || '•'} ${statusLabel(status, t)}`
   );
 }
 
-function StatCard({ label, value, color, hint }) {
+function StatCard({ icon, label, value, color, hint }) {
   return h(
     M.Paper,
     { withBorder: true, radius: 'md', p: 'md', shadow: 'xs' },
     h(
-      M.Stack,
-      { gap: 2 },
-      h(M.Text, { size: 'xs', c: 'dimmed', tt: 'uppercase', fw: 600 }, label),
+      M.Group,
+      { gap: 'sm', align: 'center', wrap: 'nowrap' },
       h(
-        M.Text,
-        { size: '28px', fw: 700, c: color || undefined, lh: 1.2 },
-        value
+        'div',
+        {
+          style: {
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 22,
+            background: '#f1f3f5',
+            flexShrink: 0
+          }
+        },
+        icon
       ),
-      hint ? h(M.Text, { size: 'xs', c: 'dimmed' }, hint) : null
+      h(
+        M.Stack,
+        { gap: 0, style: { minWidth: 0 } },
+        h(M.Text, { size: 'xs', c: 'dimmed', tt: 'uppercase', fw: 600 }, label),
+        h(
+          M.Text,
+          { size: '24px', fw: 700, c: color || undefined, lh: 1.2 },
+          value
+        ),
+        hint ? h(M.Text, { size: 'xs', c: 'dimmed' }, hint) : null
+      )
     )
   );
 }
@@ -313,7 +527,7 @@ function ProgrammeModal({ opened, initial, onClose, onSave, t }) {
   const submit = async (event) => {
     event.preventDefault();
     if (!name.trim()) {
-      setError(t('name'));
+      setError(`${t('name')}: required`);
       return;
     }
     setSaving(true);
@@ -426,7 +640,7 @@ function MilestoneModal({ opened, initial, onClose, onSave, t }) {
   const submit = async (event) => {
     event.preventDefault();
     if (!name.trim()) {
-      setError(t('name'));
+      setError(`${t('name')}: required`);
       return;
     }
     setSaving(true);
@@ -535,6 +749,297 @@ function MilestoneModal({ opened, initial, onClose, onSave, t }) {
 }
 
 // ---------------------------------------------------------------------------
+// Add component modal (catalogue + custom form)
+// ---------------------------------------------------------------------------
+
+function ComponentAddModal({ opened, onClose, onAdd, t }) {
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('custom');
+  const [qty, setQty] = useState(1);
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!opened) return;
+    setName('');
+    setCategory('custom');
+    setQty(1);
+    setNotes('');
+    setSaving(false);
+    setError(null);
+  }, [opened]);
+
+  const addPreset = async (preset) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await onAdd({
+        name: t(preset.key),
+        category: preset.category,
+        qty: 1,
+        notes: ''
+      });
+      onClose();
+    } catch (err) {
+      setError(extractError(err, t('saveError')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submitCustom = async (event) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError(`${t('name')}: required`);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onAdd({
+        name: name.trim(),
+        category,
+        qty: Number(qty) || 1,
+        notes: notes.trim()
+      });
+      onClose();
+    } catch (err) {
+      setError(extractError(err, t('saveError')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return h(
+    M.Modal,
+    {
+      opened,
+      onClose,
+      title: t('addComponent'),
+      centered: true,
+      size: 'xl'
+    },
+    h(
+      M.Stack,
+      { gap: 'md' },
+      error
+        ? h(M.Alert, { color: 'red', variant: 'light' }, String(error))
+        : null,
+      h(M.Text, { size: 'sm', fw: 600 }, t('chooseCatalogue')),
+      h(M.Text, { size: 'xs', c: 'dimmed' }, t('catalogueHint')),
+      h(
+        'div',
+        {
+          style: {
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+            gap: 8
+          }
+        },
+        COMPONENT_CATALOGUE.map((preset) =>
+          h(
+            M.Button,
+            {
+              key: preset.key,
+              variant: 'light',
+              color: categoryColor(preset.category),
+              disabled: saving,
+              onClick: () => addPreset(preset),
+              styles: {
+                root: {
+                  height: 'auto',
+                  padding: '8px 10px',
+                  justifyContent: 'flex-start'
+                },
+                label: { whiteSpace: 'normal', textAlign: 'left' }
+              }
+            },
+            h(
+              'span',
+              { style: { marginRight: 6, fontSize: 18 } },
+              preset.icon
+            ),
+            h('span', { style: { fontSize: 13 } }, t(preset.key))
+          )
+        )
+      ),
+      h(M.Divider, { label: t('customComponent'), labelPosition: 'left' }),
+      h(M.Text, { size: 'xs', c: 'dimmed' }, t('customHint')),
+      h(
+        'form',
+        { onSubmit: submitCustom },
+        h(
+          M.Stack,
+          { gap: 'sm' },
+          h(
+            M.Group,
+            { grow: true, align: 'flex-start' },
+            h(M.TextInput, {
+              label: t('name'),
+              placeholder: t('namePlaceholder'),
+              value: name,
+              onChange: (e) => setName(e.currentTarget.value),
+              style: { flex: 2 }
+            }),
+            h(M.Select, {
+              label: t('categoryLabel'),
+              value: category,
+              allowDeselect: false,
+              onChange: (value) => setCategory(value || 'custom'),
+              data: CATEGORY_KEYS.map((key) => ({
+                value: key,
+                label: `${categoryIcon(key)} ${categoryLabel(key, t)}`
+              })),
+              style: { flex: 1, minWidth: 150 }
+            }),
+            h(M.NumberInput, {
+              label: t('quantity'),
+              min: 1,
+              max: 9999,
+              value: qty,
+              onChange: (value) =>
+                setQty(value === '' ? 1 : Number(value) || 1),
+              style: { width: 100 }
+            })
+          ),
+          h(M.TextInput, {
+            label: t('notes'),
+            placeholder: t('notesPlaceholder'),
+            value: notes,
+            onChange: (e) => setNotes(e.currentTarget.value)
+          }),
+          h(
+            M.Group,
+            { justify: 'flex-end' },
+            h(M.Button, { variant: 'default', onClick: onClose }, t('cancel')),
+            h(
+              M.Button,
+              { type: 'submit', loading: saving },
+              saving ? t('saving') : t('save')
+            )
+          )
+        )
+      )
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Edit component modal
+// ---------------------------------------------------------------------------
+
+function ComponentEditModal({ opened, initial, onClose, onSave, t }) {
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('custom');
+  const [qty, setQty] = useState(1);
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!opened) return;
+    setName(initial?.name || '');
+    setCategory(initial?.category || 'custom');
+    setQty(initial?.qty ?? 1);
+    setNotes(initial?.notes || '');
+    setSaving(false);
+    setError(null);
+  }, [opened, initial]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError(`${t('name')}: required`);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        name: name.trim(),
+        category,
+        qty: Number(qty) || 1,
+        notes: notes.trim()
+      });
+      onClose();
+    } catch (err) {
+      setError(extractError(err, t('saveError')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return h(
+    M.Modal,
+    {
+      opened,
+      onClose,
+      title: t('editComponent'),
+      centered: true,
+      size: 'md'
+    },
+    h(
+      'form',
+      { onSubmit: submit },
+      h(
+        M.Stack,
+        { gap: 'sm' },
+        error
+          ? h(M.Alert, { color: 'red', variant: 'light' }, String(error))
+          : null,
+        h(M.TextInput, {
+          label: t('name'),
+          required: true,
+          value: name,
+          onChange: (e) => setName(e.currentTarget.value)
+        }),
+        h(
+          M.Group,
+          { grow: true, align: 'flex-start' },
+          h(M.Select, {
+            label: t('categoryLabel'),
+            value: category,
+            allowDeselect: false,
+            onChange: (value) => setCategory(value || 'custom'),
+            data: CATEGORY_KEYS.map((key) => ({
+              value: key,
+              label: `${categoryIcon(key)} ${categoryLabel(key, t)}`
+            })),
+            style: { flex: 1 }
+          }),
+          h(M.NumberInput, {
+            label: t('quantity'),
+            min: 1,
+            max: 9999,
+            value: qty,
+            onChange: (value) =>
+              setQty(value === '' ? 1 : Number(value) || 1),
+            style: { width: 100 }
+          })
+        ),
+        h(M.TextInput, {
+          label: t('notes'),
+          placeholder: t('notesPlaceholder'),
+          value: notes,
+          onChange: (e) => setNotes(e.currentTarget.value)
+        }),
+        h(
+          M.Group,
+          { justify: 'flex-end', mt: 'sm' },
+          h(M.Button, { variant: 'default', onClick: onClose }, t('cancel')),
+          h(
+            M.Button,
+            { type: 'submit', loading: saving },
+            saving ? t('saving') : t('save')
+          )
+        )
+      )
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Confirm delete modal
 // ---------------------------------------------------------------------------
 
@@ -592,6 +1097,313 @@ function ConfirmModal({ opened, message, onClose, onConfirm, t }) {
 }
 
 // ---------------------------------------------------------------------------
+// Component card (visual BOM tile)
+// ---------------------------------------------------------------------------
+
+function ComponentTile({
+  component,
+  t,
+  staff,
+  onQtyChange,
+  onEdit,
+  onDelete
+}) {
+  const color = categoryColor(component.category);
+  const icon = categoryIcon(component.category);
+  const qty = Number(component.qty) || 1;
+
+  return h(
+    M.Paper,
+    {
+      withBorder: true,
+      radius: 'md',
+      p: 'xs',
+      shadow: 'xs',
+      style: { position: 'relative' }
+    },
+    h(
+      M.Stack,
+      { gap: 6 },
+      h(
+        M.Group,
+        { gap: 8, wrap: 'nowrap', align: 'flex-start' },
+        h(
+          'div',
+          {
+            style: {
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: '#f8f9fa',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 20,
+              flexShrink: 0
+            }
+          },
+          icon
+        ),
+        h(
+          M.Box,
+          { style: { flex: 1, minWidth: 0 } },
+          h(
+            M.Text,
+            { size: 'sm', fw: 600, lh: 1.25, title: component.name },
+            component.name
+          ),
+          h(
+            M.Badge,
+            {
+              color,
+              variant: 'light',
+              size: 'xs',
+              radius: 'sm',
+              mt: 4
+            },
+            categoryLabel(component.category, t)
+          )
+        )
+      ),
+      component.notes
+        ? h(M.Text, { size: 'xs', c: 'dimmed' }, component.notes)
+        : null,
+      h(
+        M.Group,
+        { justify: 'space-between', gap: 4, wrap: 'nowrap' },
+        staff
+          ? h(
+              M.Group,
+              { gap: 2, wrap: 'nowrap', align: 'center' },
+              h(
+                M.Button,
+                {
+                  size: 'compact-xs',
+                  variant: 'default',
+                  disabled: qty <= 1,
+                  onClick: () => onQtyChange(component, qty - 1),
+                  'aria-label': 'decrease'
+                },
+                '−'
+              ),
+              h(
+                M.Text,
+                { size: 'sm', fw: 700, ta: 'center', style: { minWidth: 28 } },
+                `${qty}`
+              ),
+              h(
+                M.Button,
+                {
+                  size: 'compact-xs',
+                  variant: 'default',
+                  onClick: () => onQtyChange(component, Math.min(9999, qty + 1)),
+                  'aria-label': 'increase'
+                },
+                '+'
+              )
+            )
+          : h(
+              M.Text,
+              { size: 'sm', fw: 700 },
+              `× ${qty}`
+            ),
+        staff
+          ? h(
+              M.Group,
+              { gap: 2, wrap: 'nowrap' },
+              h(
+                M.Button,
+                { size: 'compact-xs', variant: 'subtle', onClick: () => onEdit(component) },
+                t('edit')
+              ),
+              h(
+                M.Button,
+                {
+                  size: 'compact-xs',
+                  variant: 'subtle',
+                  color: 'red',
+                  onClick: () => onDelete(component)
+                },
+                '✕'
+              )
+            )
+          : null
+      )
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Milestone timeline item
+// ---------------------------------------------------------------------------
+
+function MilestoneTimelineItem({
+  milestone,
+  isLast,
+  t,
+  staff,
+  onEdit,
+  onDelete
+}) {
+  const color = STATUS_HEX[milestone.status] || '#868e96';
+  const progress = Math.max(0, Math.min(100, Number(milestone.progress) || 0));
+  const statusIcon = STATUS_ICONS[milestone.status] || '•';
+
+  return h(
+    'div',
+    { style: { display: 'flex', gap: 12, alignItems: 'stretch' } },
+    // Timeline marker
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          width: 30,
+          flexShrink: 0
+        }
+      },
+      h(
+        'div',
+        {
+          style: {
+            width: 28,
+            height: 28,
+            borderRadius: '50%',
+            background: color,
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontWeight: 700,
+            fontSize: 14,
+            boxShadow: `0 0 0 3px ${color}22`
+          }
+        },
+        statusIcon
+      ),
+      !isLast
+        ? h('div', {
+            style: {
+              width: 2,
+              flex: 1,
+              minHeight: 16,
+              background: '#dee2e6',
+              marginTop: 4
+            }
+          })
+        : null
+    ),
+    // Card
+    h(
+      M.Paper,
+      {
+        withBorder: true,
+        radius: 'md',
+        p: 'sm',
+        shadow: 'xs',
+        style: {
+          flex: 1,
+          marginBottom: isLast ? 0 : 10,
+          borderLeft: `3px solid ${color}`
+        }
+      },
+      h(
+        M.Stack,
+        { gap: 6 },
+        h(
+          M.Group,
+          { justify: 'space-between', align: 'flex-start', wrap: 'wrap' },
+          h(
+            M.Group,
+            { gap: 8, wrap: 'wrap' },
+            h(M.Text, { size: 'sm', fw: 700 }, milestone.name),
+            h(StatusBadge, { status: milestone.status, t })
+          ),
+          staff
+            ? h(
+                M.Group,
+                { gap: 2, wrap: 'nowrap' },
+                h(
+                  M.Button,
+                  { size: 'compact-xs', variant: 'subtle', onClick: () => onEdit(milestone) },
+                  t('edit')
+                ),
+                h(
+                  M.Button,
+                  {
+                    size: 'compact-xs',
+                    variant: 'subtle',
+                    color: 'red',
+                    onClick: () => onDelete(milestone)
+                  },
+                  t('delete')
+                )
+              )
+            : null
+        ),
+        h(
+          M.Group,
+          { gap: 'md', wrap: 'wrap' },
+          h(
+            M.Text,
+            { size: 'xs', c: 'dimmed' },
+            `🎯 ${t('targetDate')}: `,
+            h('b', null, milestone.target_date || '—')
+          ),
+          milestone.actual_date
+            ? h(
+                M.Text,
+                { size: 'xs', c: 'dimmed' },
+                `✅ ${t('actualDate')}: `,
+                h('b', null, milestone.actual_date)
+              )
+            : null,
+          milestone.variance_days !== null &&
+          milestone.variance_days !== undefined
+            ? h(
+                M.Badge,
+                {
+                  size: 'xs',
+                  color:
+                    milestone.variance_days > 0
+                      ? 'red'
+                      : milestone.variance_days < 0
+                        ? 'green'
+                        : 'gray',
+                  variant: 'light'
+                },
+                varianceText(milestone.variance_days, t)
+              )
+            : null
+        ),
+        milestone.notes
+          ? h(M.Text, { size: 'xs', c: 'dimmed' }, milestone.notes)
+          : null,
+        h(
+          M.Group,
+          { gap: 8, wrap: 'nowrap' },
+          h(M.Progress, {
+            value: progress,
+            color:
+              milestone.status === 'completed'
+                ? 'green'
+                : milestone.status === 'overdue'
+                  ? 'red'
+                  : 'blue',
+            size: 'md',
+            radius: 'sm',
+            style: { flex: 1 }
+          }),
+          h(M.Text, { size: 'xs', fw: 600, w: 38 }, `${progress}%`)
+        )
+      )
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Programme card
 // ---------------------------------------------------------------------------
 
@@ -603,11 +1415,16 @@ function ProgrammeCard({
   onDeleteProgramme,
   onAddMilestone,
   onEditMilestone,
-  onDeleteMilestone
+  onDeleteMilestone,
+  onAddComponent,
+  onEditComponent,
+  onDeleteComponent,
+  onComponentQtyChange
 }) {
   const summary = programme.summary || {};
   const eta = etaInfo(summary, t);
   const milestones = programme.milestones || [];
+  const components = programme.components || [];
   const progress = Math.max(0, Math.min(100, Number(summary.progress) || 0));
   const progressColor =
     summary.status === 'completed'
@@ -619,12 +1436,15 @@ function ProgrammeCard({
   const targetLine = (() => {
     if (summary.target_date) {
       let text = `${t('targetLabel')}: ${summary.target_date}`;
-      if (summary.status !== 'completed' && summary.days_to_target !== null && summary.days_to_target !== undefined) {
-        if (summary.days_to_target < 0) {
-          text += ` (${-summary.days_to_target} ${t('daysOverdue')})`;
-        } else {
-          text += ` (${summary.days_to_target} ${t('daysLeft')})`;
-        }
+      if (
+        summary.status !== 'completed' &&
+        summary.days_to_target !== null &&
+        summary.days_to_target !== undefined
+      ) {
+        text +=
+          summary.days_to_target < 0
+            ? ` (${-summary.days_to_target} ${t('daysOverdue')})`
+            : ` (${summary.days_to_target} ${t('daysLeft')})`;
       }
       return text;
     }
@@ -633,30 +1453,51 @@ function ProgrammeCard({
 
   return h(
     M.Paper,
-    { withBorder: true, radius: 'md', p: 'md', shadow: 'xs' },
+    { withBorder: true, radius: 'lg', p: 'lg', shadow: 'sm' },
     h(
       M.Stack,
-      { gap: 'sm' },
+      { gap: 'md' },
+
       // Header
       h(
         M.Group,
         { justify: 'space-between', align: 'flex-start', wrap: 'wrap' },
         h(
-          M.Box,
-          { style: { flex: '1 1 320px', minWidth: 240 } },
+          M.Group,
+          { gap: 'sm', align: 'flex-start', wrap: 'nowrap', style: { flex: '1 1 360px' } },
+          // Robot avatar
           h(
-            M.Group,
-            { gap: 'sm', wrap: 'wrap' },
-            h(M.Title, { order: 4, m: 0 }, programme.name),
-            h(StatusBadge, { status: summary.status, t })
+            'div',
+            {
+              style: {
+                width: 54,
+                height: 54,
+                borderRadius: 16,
+                background:
+                  'linear-gradient(135deg, #e7f5ff 0%, #f3d9fa 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 30,
+                flexShrink: 0
+              },
+              title: t('robotAvatar')
+            },
+            '🤖'
           ),
-          programme.description
-            ? h(
-                M.Text,
-                { size: 'sm', c: 'dimmed', mt: 4 },
-                programme.description
-              )
-            : null
+          h(
+            M.Box,
+            { style: { flex: 1, minWidth: 0 } },
+            h(
+              M.Group,
+              { gap: 'sm', wrap: 'wrap' },
+              h(M.Title, { order: 3, m: 0 }, programme.name),
+              h(StatusBadge, { status: summary.status, t })
+            ),
+            programme.description
+              ? h(M.Text, { size: 'sm', c: 'dimmed', mt: 2 }, programme.description)
+              : null
+          )
         ),
         staff
           ? h(
@@ -667,19 +1508,9 @@ function ProgrammeCard({
                 {
                   size: 'xs',
                   variant: 'light',
-                  onClick: () => onEditProgramme(programme)
+                  onClick: () => onAddComponent(programme)
                 },
-                t('edit')
-              ),
-              h(
-                M.Button,
-                {
-                  size: 'xs',
-                  variant: 'light',
-                  color: 'red',
-                  onClick: () => onDeleteProgramme(programme)
-                },
-                t('delete')
+                `+ 🧩 ${t('addComponent')}`
               ),
               h(
                 M.Button,
@@ -688,7 +1519,26 @@ function ProgrammeCard({
                   variant: 'light',
                   onClick: () => onAddMilestone(programme)
                 },
-                `+ ${t('addMilestone')}`
+                `+ 🚩 ${t('addMilestone')}`
+              ),
+              h(
+                M.Button,
+                {
+                  size: 'xs',
+                  variant: 'subtle',
+                  onClick: () => onEditProgramme(programme)
+                },
+                t('edit')
+              ),
+              h(
+                M.Button,
+                {
+                  size: 'xs',
+                  variant: 'subtle',
+                  color: 'red',
+                  onClick: () => onDeleteProgramme(programme)
+                },
+                t('delete')
               )
             )
           : null
@@ -700,169 +1550,177 @@ function ProgrammeCard({
         null,
         h(
           M.Group,
-          { justify: 'space-between', mb: 4 },
-          h(
-            M.Text,
-            { size: 'sm', fw: 600 },
-            `${t('progress')}: ${progress}%`
-          ),
+          { justify: 'space-between', mb: 4, wrap: 'wrap' },
+          h(M.Text, { size: 'sm', fw: 700 }, `📊 ${t('progress')}: ${progress}%`),
           h(
             M.Text,
             { size: 'sm', c: 'dimmed' },
             `${summary.completed_count || 0} / ${summary.milestone_count || 0} ${t('milestonesDone')}`
           )
         ),
-        h(M.Progress, { value: progress, color: progressColor, size: 'lg', radius: 'sm' })
+        h(M.Progress, {
+          value: progress,
+          color: progressColor,
+          size: 'xl',
+          radius: 'xl',
+          striped: progress > 0 && progress < 100,
+          animated: progress > 0 && progress < 100
+        })
       ),
 
-      // Dates / ETA line
+      // Dates / ETA
       h(
         M.Group,
-        { gap: 'lg', wrap: 'wrap' },
+        { gap: 'sm', wrap: 'wrap' },
         summary.start_date
           ? h(
-              M.Text,
-              { size: 'sm' },
-              h('b', null, `${t('startLabel')}: `),
-              summary.start_date
+              M.Badge,
+              { variant: 'light', color: 'gray', size: 'md', radius: 'sm' },
+              `🚀 ${t('startLabel')}: ${summary.start_date}`
             )
           : null,
         h(
-          M.Text,
-          { size: 'sm' },
-          h('b', null, summary.target_date ? '' : ''),
-          targetLine
+          M.Badge,
+          {
+            variant: 'light',
+            color: summary.status === 'overdue' ? 'red' : 'blue',
+            size: 'md',
+            radius: 'sm'
+          },
+          `🎯 ${targetLine}`
         ),
         h(
           M.Badge,
           { color: eta.color, variant: 'light', size: 'md', radius: 'sm' },
-          eta.text
+          `⏱️ ${eta.text}`
         )
       ),
 
-      // Milestone table
-      milestones.length === 0
-        ? h(M.Text, { size: 'sm', c: 'dimmed' }, t('noMilestones'))
-        : h(
-            'div',
-            { style: { overflowX: 'auto' } },
+      h(M.Divider, { my: 2 }),
+
+      // ------------------------------------------------------------------
+      // Components / BOM section
+      // ------------------------------------------------------------------
+      h(
+        M.Box,
+        null,
+        h(
+          M.Group,
+          { justify: 'space-between', align: 'center', wrap: 'wrap', mb: 8 },
+          h(
+            M.Group,
+            { gap: 'xs', wrap: 'wrap' },
+            h(M.Text, { size: 'md', fw: 700 }, `🧩 ${t('components')}`),
             h(
-              M.Table,
-              { highlightOnHover: true, striped: true, withTableBorder: true, verticalSpacing: 'xs' },
-              h(
-                M.Table.Thead,
-                null,
-                h(
-                  M.Table.Tr,
-                  null,
-                  h(M.Table.Th, null, t('milestone')),
-                  h(M.Table.Th, null, t('targetDate')),
-                  h(M.Table.Th, null, t('actualDate')),
-                  h(M.Table.Th, null, t('variance')),
-                  h(M.Table.Th, { style: { width: 160 } }, t('progress')),
-                  h(M.Table.Th, null, t('status')),
-                  staff ? h(M.Table.Th, null, t('actions')) : null
-                )
-              ),
-              h(
-                M.Table.Tbody,
-                null,
-                milestones.map((m) =>
-                  h(
-                    M.Table.Tr,
-                    { key: m.id },
-                    h(
-                      M.Table.Td,
-                      null,
-                      h(M.Text, { size: 'sm', fw: 500 }, m.name),
-                      m.notes
-                        ? h(M.Text, { size: 'xs', c: 'dimmed' }, m.notes)
-                        : null
-                    ),
-                    h(
-                      M.Table.Td,
-                      null,
-                      h(M.Text, { size: 'sm' }, m.target_date || '—')
-                    ),
-                    h(
-                      M.Table.Td,
-                      null,
-                      h(M.Text, { size: 'sm' }, m.actual_date || '—')
-                    ),
-                    h(
-                      M.Table.Td,
-                      null,
-                      h(
-                        M.Text,
-                        {
-                          size: 'sm',
-                          c:
-                            m.variance_days > 0
-                              ? 'red'
-                              : m.variance_days < 0
-                                ? 'green'
-                                : 'dimmed'
-                        },
-                        varianceText(m.variance_days, t)
-                      )
-                    ),
-                    h(
-                      M.Table.Td,
-                      null,
-                      h(
-                        M.Group,
-                        { gap: 6, wrap: 'nowrap' },
-                        h(M.Progress, {
-                          value: m.progress,
-                          color: m.status === 'completed' ? 'green' : m.status === 'overdue' ? 'red' : 'blue',
-                          size: 'sm',
-                          radius: 'sm',
-                          style: { flex: 1, minWidth: 70 }
-                        }),
-                        h(M.Text, { size: 'xs', w: 36 }, `${m.progress}%`)
-                      )
-                    ),
-                    h(
-                      M.Table.Td,
-                      null,
-                      h(StatusBadge, { status: m.status, t })
-                    ),
-                    staff
-                      ? h(
-                          M.Table.Td,
-                          null,
-                          h(
-                            M.Group,
-                            { gap: 4, wrap: 'nowrap' },
-                            h(
-                              M.Button,
-                              {
-                                size: 'compact-xs',
-                                variant: 'subtle',
-                                onClick: () =>
-                                  onEditMilestone(programme, m)
-                              },
-                              t('edit')
-                            ),
-                            h(
-                              M.Button,
-                              {
-                                size: 'compact-xs',
-                                variant: 'subtle',
-                                color: 'red',
-                                onClick: () =>
-                                  onDeleteMilestone(programme, m)
-                              },
-                              t('delete')
-                            )
-                          )
-                        )
-                      : null
-                  )
-                )
+              M.Badge,
+              { variant: 'light', color: 'grape', radius: 'sm' },
+              fmt(t('componentCount'), {
+                count: summary.component_count ?? components.length,
+                qty: summary.component_qty ?? 0
+              })
+            )
+          ),
+          staff
+            ? h(
+                M.Button,
+                {
+                  size: 'xs',
+                  variant: 'light',
+                  color: 'grape',
+                  onClick: () => onAddComponent(programme)
+                },
+                `+ ${t('addComponent')}`
+              )
+            : null
+        ),
+        components.length === 0
+          ? h(
+              M.Paper,
+              {
+                withBorder: true,
+                radius: 'md',
+                p: 'md',
+                ta: 'center',
+                style: { borderStyle: 'dashed', background: '#fafafa' }
+              },
+              h(M.Text, { size: 'sm', c: 'dimmed' }, t('noComponents'))
+            )
+          : h(
+              'div',
+              {
+                style: {
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+                  gap: 10
+                }
+              },
+              components.map((component) =>
+                h(ComponentTile, {
+                  key: component.id,
+                  component,
+                  t,
+                  staff,
+                  onQtyChange: (c, qty) =>
+                    onComponentQtyChange(programme, c, qty),
+                  onEdit: (c) => onEditComponent(programme, c),
+                  onDelete: (c) => onDeleteComponent(programme, c)
+                })
               )
             )
-          )
+      ),
+
+      h(M.Divider, { my: 2 }),
+
+      // ------------------------------------------------------------------
+      // Milestones timeline
+      // ------------------------------------------------------------------
+      h(
+        M.Box,
+        null,
+        h(
+          M.Group,
+          { justify: 'space-between', align: 'center', wrap: 'wrap', mb: 8 },
+          h(M.Text, { size: 'md', fw: 700 }, `🚩 ${t('milestones')}`),
+          staff
+            ? h(
+                M.Button,
+                {
+                  size: 'xs',
+                  variant: 'light',
+                  onClick: () => onAddMilestone(programme)
+                },
+                `+ ${t('addMilestone')}`
+              )
+            : null
+        ),
+        milestones.length === 0
+          ? h(
+              M.Paper,
+              {
+                withBorder: true,
+                radius: 'md',
+                p: 'md',
+                ta: 'center',
+                style: { borderStyle: 'dashed', background: '#fafafa' }
+              },
+              h(M.Text, { size: 'sm', c: 'dimmed' }, t('noMilestones'))
+            )
+          : h(
+              M.Box,
+              null,
+              milestones.map((milestone, index) =>
+                h(MilestoneTimelineItem, {
+                  key: milestone.id,
+                  milestone,
+                  isLast: index === milestones.length - 1,
+                  t,
+                  staff,
+                  onEdit: (m) => onEditMilestone(programme, m),
+                  onDelete: (m) => onDeleteMilestone(programme, m)
+                })
+              )
+            )
+      )
     )
   );
 }
@@ -887,6 +1745,14 @@ function MilestoneDashboard({ context }) {
   const [milestoneModal, setMilestoneModal] = useState({
     opened: false,
     programmeId: null,
+    editing: null
+  });
+  const [componentAddModal, setComponentAddModal] = useState({
+    opened: false,
+    programmeId: null
+  });
+  const [componentEditModal, setComponentEditModal] = useState({
+    opened: false,
     editing: null
   });
   const [deleteTarget, setDeleteTarget] = useState({
@@ -929,7 +1795,11 @@ function MilestoneDashboard({ context }) {
           ) / total
         )
       : 0;
-    return { total, completed, overdue, overall };
+    const components = programmes.reduce(
+      (sum, p) => sum + (Number(p.summary?.component_qty) || 0),
+      0
+    );
+    return { total, completed, overdue, overall, components };
   }, [programmes]);
 
   const saveProgramme = async (payload) => {
@@ -955,12 +1825,42 @@ function MilestoneDashboard({ context }) {
     await load();
   };
 
+  const addComponent = async (payload) => {
+    const { programmeId } = componentAddModal;
+    if (!programmeId) return;
+    await api.post(
+      `${API_BASE}programmes/${programmeId}/components/`,
+      payload
+    );
+    await load();
+  };
+
+  const saveComponent = async (payload) => {
+    const editing = componentEditModal.editing;
+    if (!editing) return;
+    await api.put(`${API_BASE}components/${editing.id}/`, payload);
+    await load();
+  };
+
+  const changeComponentQty = async (programme, component, qty) => {
+    try {
+      await api.patch(`${API_BASE}components/${component.id}/`, {
+        qty: Math.max(1, Math.min(9999, Number(qty) || 1))
+      });
+      await load();
+    } catch (err) {
+      setError(extractError(err, t('saveError')));
+    }
+  };
+
   const confirmDelete = async () => {
     const { type, id } = deleteTarget;
     if (type === 'programme') {
       await api.delete(`${API_BASE}programmes/${id}/`);
     } else if (type === 'milestone') {
       await api.delete(`${API_BASE}milestones/${id}/`);
+    } else if (type === 'component') {
+      await api.delete(`${API_BASE}components/${id}/`);
     }
     await load();
   };
@@ -975,8 +1875,21 @@ function MilestoneDashboard({ context }) {
       h(
         M.Box,
         null,
-        h(M.Title, { order: 2, m: 0 }, t('title')),
-        h(M.Text, { size: 'sm', c: 'dimmed', maw: 780, mt: 4 }, t('subtitle'))
+        h(
+          M.Group,
+          { gap: 'sm', wrap: 'nowrap' },
+          h('div', { style: { fontSize: 34, lineHeight: 1 } }, '🤖'),
+          h(
+            M.Box,
+            null,
+            h(M.Title, { order: 2, m: 0 }, t('title')),
+            h(
+              M.Text,
+              { size: 'sm', c: 'dimmed', maw: 820, mt: 4 },
+              t('subtitle')
+            )
+          )
+        )
       ),
       h(
         M.Group,
@@ -984,7 +1897,7 @@ function MilestoneDashboard({ context }) {
         h(
           M.Button,
           { variant: 'default', onClick: load, loading },
-          t('refresh')
+          `🔄 ${t('refresh')}`
         ),
         staff
           ? h(
@@ -1002,7 +1915,12 @@ function MilestoneDashboard({ context }) {
     error
       ? h(
           M.Alert,
-          { color: 'red', title: t('loadError'), withCloseButton: true, onClose: () => setError(null) },
+          {
+            color: 'red',
+            title: t('loadError'),
+            withCloseButton: true,
+            onClose: () => setError(null)
+          },
           String(error)
         )
       : null,
@@ -1011,19 +1929,22 @@ function MilestoneDashboard({ context }) {
     h(
       M.SimpleGrid,
       { cols: { base: 1, xs: 2, md: 4 }, spacing: 'md' },
-      h(StatCard, { label: t('programmes'), value: stats.total }),
+      h(StatCard, { icon: '📁', label: t('programmes'), value: stats.total }),
       h(StatCard, {
+        icon: '📊',
         label: t('overallProgress'),
         value: `${stats.overall}%`,
         color: stats.overall >= 100 ? 'green' : 'blue',
         hint: t('weightedProgressHint')
       }),
       h(StatCard, {
+        icon: '✅',
         label: t('completed'),
         value: stats.completed,
         color: 'green'
       }),
       h(StatCard, {
+        icon: '⚠️',
         label: t('overdue'),
         value: stats.overdue,
         color: stats.overdue > 0 ? 'red' : undefined
@@ -1035,18 +1956,28 @@ function MilestoneDashboard({ context }) {
       ? h(
           M.Center,
           { mih: 200 },
-          h(M.Stack, { align: 'center', gap: 'xs' }, h(M.Loader, null), h(M.Text, { size: 'sm', c: 'dimmed' }, t('loading')))
+          h(
+            M.Stack,
+            { align: 'center', gap: 'xs' },
+            h(M.Loader, null),
+            h(M.Text, { size: 'sm', c: 'dimmed' }, t('loading'))
+          )
         )
       : programmes.length === 0
         ? h(
             M.Paper,
-            { withBorder: true, radius: 'md', p: 'xl', ta: 'center' },
-            h(M.Title, { order: 4 }, t('noProgrammes')),
-            h(M.Text, { size: 'sm', c: 'dimmed', mt: 'xs' }, t('noProgrammesHint'))
+            { withBorder: true, radius: 'lg', p: 'xl', ta: 'center' },
+            h('div', { style: { fontSize: 44 } }, '🤖'),
+            h(M.Title, { order: 4, mt: 'xs' }, t('noProgrammes')),
+            h(
+              M.Text,
+              { size: 'sm', c: 'dimmed', mt: 'xs' },
+              t('noProgrammesHint')
+            )
           )
         : h(
             M.Stack,
-            { gap: 'md' },
+            { gap: 'lg' },
             programmes.map((programme) =>
               h(ProgrammeCard, {
                 key: programme.id,
@@ -1080,7 +2011,19 @@ function MilestoneDashboard({ context }) {
                     type: 'milestone',
                     id: m.id,
                     message: t('confirmDeleteMilestone')
-                  })
+                  }),
+                onAddComponent: (p) =>
+                  setComponentAddModal({ opened: true, programmeId: p.id }),
+                onEditComponent: (p, c) =>
+                  setComponentEditModal({ opened: true, editing: c }),
+                onDeleteComponent: (p, c) =>
+                  setDeleteTarget({
+                    opened: true,
+                    type: 'component',
+                    id: c.id,
+                    message: t('confirmDeleteComponent')
+                  }),
+                onComponentQtyChange: changeComponentQty
               })
             )
           ),
@@ -1099,6 +2042,21 @@ function MilestoneDashboard({ context }) {
       onClose: () =>
         setMilestoneModal({ opened: false, programmeId: null, editing: null }),
       onSave: saveMilestone,
+      t
+    }),
+    h(ComponentAddModal, {
+      opened: componentAddModal.opened,
+      onClose: () =>
+        setComponentAddModal({ opened: false, programmeId: null }),
+      onAdd: addComponent,
+      t
+    }),
+    h(ComponentEditModal, {
+      opened: componentEditModal.opened,
+      initial: componentEditModal.editing,
+      onClose: () =>
+        setComponentEditModal({ opened: false, editing: null }),
+      onSave: saveComponent,
       t
     }),
     h(ConfirmModal, {

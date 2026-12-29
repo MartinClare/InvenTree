@@ -10,6 +10,8 @@ API endpoints (mounted at ``/api/milestones/``):
 - ``GET/PUT/PATCH/DELETE programmes/<pid>/``         : retrieve / update / delete a programme
 - ``POST      programmes/<pid>/milestones/``         : create a milestone
 - ``GET/PUT/PATCH/DELETE milestones/<mid>/``         : retrieve / update / delete a milestone
+- ``POST      programmes/<pid>/components/``         : add a component to a programme
+- ``GET/PUT/PATCH/DELETE components/<cid>/``         : retrieve / update / delete a component
 """
 
 import json
@@ -187,6 +189,39 @@ def _validate_milestone(payload: dict, existing: dict | None = None) -> tuple[di
     return milestone, errors
 
 
+def _validate_component(payload: dict, existing: dict | None = None) -> tuple[dict, list]:
+    """Validate and merge component payload data."""
+    errors: list = []
+    base = existing or {}
+
+    name = _clean_text(payload.get('name', base.get('name', '')), max_length=200)
+    if not name:
+        errors.append('name: this field is required')
+
+    category = _clean_text(
+        payload.get('category', base.get('category', 'custom')), max_length=50
+    ).lower() or 'custom'
+
+    try:
+        qty = int(payload.get('qty', base.get('qty', 1)))
+    except (TypeError, ValueError):
+        qty = 1
+    qty = max(1, min(9999, qty))
+
+    notes = _clean_text(payload.get('notes', base.get('notes', '')), max_length=1000)
+
+    component = {
+        **base,
+        'id': base.get('id') or _new_id(),
+        'name': name,
+        'category': category,
+        'qty': qty,
+        'notes': notes,
+    }
+
+    return component, errors
+
+
 def _validate_programme(payload: dict, existing: dict | None = None) -> tuple[dict, list]:
     """Validate and merge programme payload data."""
     errors: list = []
@@ -220,6 +255,7 @@ def _validate_programme(payload: dict, existing: dict | None = None) -> tuple[di
         'start_date': start_date,
         'target_date': target_date,
         'milestones': base.get('milestones', []),
+        'components': base.get('components', []),
         'created_at': base.get('created_at') or timezone.now().isoformat(),
     }
 
@@ -365,11 +401,17 @@ def _enrich_programme(programme: dict, today: date | None = None) -> dict:
     if status_value == 'completed' and actual_end and target:
         variance_days = (actual_end - target).days
 
+    components = [dict(c) for c in (programme.get('components') or [])]
+    component_qty = sum(int(c.get('qty') or 1) for c in components)
+
     result = dict(programme)
     result['milestones'] = milestones
+    result['components'] = components
     result['summary'] = {
         'milestone_count': len(milestones),
         'completed_count': completed_count,
+        'component_count': len(components),
+        'component_qty': component_qty,
         'progress': progress,
         'status': status_value,
         'start_date': programme.get('start_date'),
@@ -395,6 +437,14 @@ def _find_milestone(data: dict, milestone_id: str) -> tuple[dict | None, dict | 
         for milestone in programme.get('milestones', []):
             if milestone.get('id') == milestone_id:
                 return programme, milestone
+    return None, None
+
+
+def _find_component(data: dict, component_id: str) -> tuple[dict | None, dict | None]:
+    for programme in data['programmes']:
+        for component in programme.get('components', []):
+            if component.get('id') == component_id:
+                return programme, component
     return None, None
 
 
@@ -645,6 +695,116 @@ class MilestoneDetail(_StaffWriteMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class ComponentList(_StaffWriteMixin, APIView):
+    """Add a component to a programme."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, programme_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            programme = _find_programme(data, programme_id)
+
+            if not programme:
+                return Response(
+                    {'detail': 'Programme not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            component, errors = _validate_component(payload)
+
+            if errors:
+                return Response(
+                    {'errors': errors}, status=status.HTTP_400_BAD_REQUEST
+                )
+
+            programme.setdefault('components', []).append(component)
+            _save_data(data)
+
+        return Response(component, status=status.HTTP_201_CREATED)
+
+
+class ComponentDetail(_StaffWriteMixin, APIView):
+    """Retrieve, update or delete a single component."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, component_id: str):
+        with _STORAGE_LOCK:
+            data = _load_data()
+            _, component = _find_component(data, component_id)
+
+        if not component:
+            return Response(
+                {'detail': 'Component not found'}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(component)
+
+    def put(self, request, component_id: str):
+        return self._update(request, component_id)
+
+    def patch(self, request, component_id: str):
+        return self._update(request, component_id)
+
+    def _update(self, request, component_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            programme, existing = _find_component(data, component_id)
+
+            if not programme or not existing:
+                return Response(
+                    {'detail': 'Component not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            component, errors = _validate_component(payload, existing)
+
+            if errors:
+                return Response(
+                    {'errors': errors}, status=status.HTTP_400_BAD_REQUEST
+                )
+
+            components = programme['components']
+            index = components.index(existing)
+            components[index] = component
+            _save_data(data)
+
+        return Response(component)
+
+    def delete(self, request, component_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            programme, existing = _find_component(data, component_id)
+
+            if not programme or not existing:
+                return Response(
+                    {'detail': 'Component not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            programme['components'].remove(existing)
+            _save_data(data)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 milestone_api_urls = [
     path(
         'programmes/',
@@ -665,5 +825,15 @@ milestone_api_urls = [
         'milestones/<str:milestone_id>/',
         MilestoneDetail.as_view(),
         name='api-milestone-detail',
+    ),
+    path(
+        'programmes/<str:programme_id>/components/',
+        ComponentList.as_view(),
+        name='api-component-list',
+    ),
+    path(
+        'components/<str:component_id>/',
+        ComponentDetail.as_view(),
+        name='api-component-detail',
     ),
 ]
