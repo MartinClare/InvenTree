@@ -34,6 +34,7 @@ and then launches the background worker.
 | Variable | Value |
 | --- | --- |
 | `INVENTREE_SITE_URL` | Public URL, e.g. `https://<railway-domain>` |
+| `INVENTREE_ALLOWED_HOSTS` | `localhost,127.0.0.1` (so Railway's internal healthcheck is allowed; the site URL host is added automatically) |
 | `INVENTREE_WEB_ADDR` | `0.0.0.0` |
 | `INVENTREE_WEB_PORT` | `8000` |
 | `INVENTREE_DB_ENGINE` | `postgresql` |
