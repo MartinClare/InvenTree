@@ -3,10 +3,16 @@
 This fork adds:
 
 - **Simplified Chinese (简体中文) as the default language** (`INVENTREE_LANGUAGE=zh-hans`)
-- **Programme / Milestone dashboard** (`/web/plugin/milestones/programme`) — lightweight
-  project programme tracking with milestones, target vs. actual dates and a simple ETA
+- **Programme / Milestone dashboard** (`/web/plugin/milestones/programme`) — visual
+  project programme tracking with milestones (target vs. actual dates and a simple
+  ETA) and a bill-of-components (BOM) list per programme. Components can be added
+  from a built-in robot component catalogue (silicone skin, servo motors, AI board,
+  heating module, battery, voice module, ...) or as custom items, with quantity
+  +/- controls and removal.
 - A **combined server + worker startup script** (`contrib/container/railway-start.sh`)
-  so both processes share one persistent volume on Railway
+  so both processes share one persistent volume on Railway. The `production` stage
+  is the final stage of `contrib/container/Dockerfile`, so Railway builds the
+  production image by default.
 
 ## Railway service configuration
 
