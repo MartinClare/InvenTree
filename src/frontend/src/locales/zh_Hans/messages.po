@@ -2091,28 +2091,28 @@ msgstr "服务器出错。"
 
 #: src/components/files/FileViewer.tsx:133
 msgid "Error loading file viewer"
-msgstr ""
+msgstr "?????????"
 
 #: src/components/files/FileViewer.tsx:149
 #: src/tables/general/AttachmentTable.tsx:404
 msgid "Download"
-msgstr ""
+msgstr "??"
 
 #: src/components/files/FileViewer.tsx:181
 msgid "No viewer is available for this file type"
-msgstr ""
+msgstr "?????????????"
 
 #: src/components/files/helpers.tsx:51
 msgid "Image"
-msgstr ""
+msgstr "??"
 
 #: src/components/files/helpers.tsx:75
 msgid "PDF"
-msgstr ""
+msgstr "PDF"
 
 #: src/components/files/helpers.tsx:83
 msgid "Text"
-msgstr ""
+msgstr "??"
 
 #: src/components/forms/ApiForm.tsx:113
 #: src/components/forms/ApiForm.tsx:907
@@ -3788,19 +3788,19 @@ msgstr "已请求项目位置"
 
 #: src/components/plugins/PluginApiCallsPanel.tsx:57
 msgid "Calls (24 hours)"
-msgstr ""
+msgstr "?????24 ???"
 
 #: src/components/plugins/PluginApiCallsPanel.tsx:59
 msgid "Failed (24 hours)"
-msgstr ""
+msgstr "?????24 ???"
 
 #: src/components/plugins/PluginApiCallsPanel.tsx:64
 msgid "Last Success"
-msgstr ""
+msgstr "????"
 
 #: src/components/plugins/PluginApiCallsPanel.tsx:72
 msgid "Last Failure"
-msgstr ""
+msgstr "????"
 
 #: src/components/plugins/PluginDrawer.tsx:84
 msgid "Plugin Inactive"
@@ -3912,7 +3912,7 @@ msgstr "插件设置"
 #: src/pages/Index/Settings/AdminCenter/ApiCallManagementPanel.tsx:42
 #: src/pages/Index/Settings/AdminCenter/Index.tsx:305
 msgid "API Calls"
-msgstr ""
+msgstr "API ??"
 
 #: src/components/plugins/PluginPanel.tsx:87
 #~ msgid "Error occurred while rendering plugin content"
@@ -8791,15 +8791,15 @@ msgstr "点"
 
 #: src/pages/Index/Settings/AdminCenter/ApiCallManagementPanel.tsx:32
 msgid "API call recording is disabled"
-msgstr ""
+msgstr "API ???????"
 
 #: src/pages/Index/Settings/AdminCenter/ApiCallManagementPanel.tsx:35
 msgid "Calls made by plugins to external APIs are not recorded while the \"Record API Calls\" setting is disabled."
-msgstr ""
+msgstr "???? API ??????????????????? API ????"
 
 #: src/pages/Index/Settings/AdminCenter/ApiCallManagementPanel.tsx:50
 msgid "API Call Settings"
-msgstr ""
+msgstr "API ????"
 
 #: src/pages/Index/Settings/AdminCenter/AuditLogManagementPanel.tsx:19
 msgid "Audit Log Disabled"
@@ -8824,11 +8824,11 @@ msgstr "汇率"
 
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:47
 msgid "Exchange Rates"
-msgstr ""
+msgstr "??"
 
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:48
 msgid "Updating exchange rates"
-msgstr ""
+msgstr "??????"
 
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:49
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:84
@@ -8838,7 +8838,7 @@ msgstr "汇率已更新"
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:50
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:90
 msgid "Exchange rate update failed"
-msgstr ""
+msgstr "??????"
 
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:51
 #: src/pages/Index/Settings/AdminCenter/CurrencyManagementPanel.tsx:89
@@ -9398,7 +9398,7 @@ msgstr "运维管理"
 
 #: src/pages/Index/Settings/AdminCenter/Index.tsx:336
 msgid "Logs"
-msgstr ""
+msgstr "??"
 
 #: src/pages/Index/Settings/AdminCenter/Index.tsx:349
 msgid "Data Management"
@@ -10300,14 +10300,14 @@ msgstr "包装数量"
 #: src/pages/company/SupplierPartDetailsPanel.tsx:158
 #: src/tables/purchasing/SupplierPartTable.tsx:220
 msgid "Lead Time"
-msgstr ""
+msgstr "???"
 
 #. placeholder {0}: data.lead_time_days
 #. placeholder {0}: record.lead_time_days
 #: src/pages/company/SupplierPartDetailsPanel.tsx:159
 #: src/tables/purchasing/SupplierPartTable.tsx:226
 msgid "{0} days"
-msgstr ""
+msgstr "{0} ?"
 
 #: src/pages/company/SupplierPartDetailsPanel.tsx:166
 msgid "Supplier Availability"
@@ -12909,19 +12909,19 @@ msgstr "已隐藏"
 
 #: src/tables/general/AuditLogTable.tsx:314
 msgid "New Quantity"
-msgstr ""
+msgstr "???"
 
 #: src/tables/general/AuditLogTable.tsx:316
 msgid "Previous Build Output"
-msgstr ""
+msgstr "?????"
 
 #: src/tables/general/AuditLogTable.tsx:317
 msgid "Previous Quantity"
-msgstr ""
+msgstr "???"
 
 #: src/tables/general/AuditLogTable.tsx:318
 msgid "Previous Shipment"
-msgstr ""
+msgstr "???"
 
 #: src/tables/general/AuditLogTable.tsx:432
 msgid "Object was deleted"
@@ -14428,60 +14428,60 @@ msgstr "显示已送达的货物"
 
 #: src/tables/settings/ApiCallTable.tsx:43
 msgid "HTTP Error"
-msgstr ""
+msgstr "HTTP ??"
 
 #: src/tables/settings/ApiCallTable.tsx:45
 msgid "Decode Error"
-msgstr ""
+msgstr "????"
 
 #: src/tables/settings/ApiCallTable.tsx:47
 msgid "Connection Error"
-msgstr ""
+msgstr "????"
 
 #: src/tables/settings/ApiCallTable.tsx:48
 msgid "Blocked"
-msgstr ""
+msgstr "???"
 
 #: src/tables/settings/ApiCallTable.tsx:49
 msgid "Configuration Error"
-msgstr ""
+msgstr "????"
 
 #: src/tables/settings/ApiCallTable.tsx:50
 msgid "Exception"
-msgstr ""
+msgstr "??"
 
 #: src/tables/settings/ApiCallTable.tsx:140
 msgid "Request"
-msgstr ""
+msgstr "??"
 
 #: src/tables/settings/ApiCallTable.tsx:164
 #: src/tables/settings/ApiCallTable.tsx:279
 msgid "Duration"
-msgstr ""
+msgstr "??"
 
 #: src/tables/settings/ApiCallTable.tsx:167
 msgid "attempts"
-msgstr ""
+msgstr "???"
 
 #: src/tables/settings/ApiCallTable.tsx:189
 msgid "Request Headers"
-msgstr ""
+msgstr "???"
 
 #: src/tables/settings/ApiCallTable.tsx:193
 msgid "Request Content"
-msgstr ""
+msgstr "????"
 
 #: src/tables/settings/ApiCallTable.tsx:197
 msgid "Response Headers"
-msgstr ""
+msgstr "???"
 
 #: src/tables/settings/ApiCallTable.tsx:201
 msgid "Response Content"
-msgstr ""
+msgstr "????"
 
 #: src/tables/settings/ApiCallTable.tsx:249
 msgid "Key"
-msgstr ""
+msgstr "?"
 
 #: src/tables/settings/ApiCallTable.tsx:294
 #: src/tables/settings/FailedTasksTable.tsx:54
@@ -14495,23 +14495,23 @@ msgstr "失败"
 
 #: src/tables/settings/ApiCallTable.tsx:314
 msgid "Show failed calls"
-msgstr ""
+msgstr "??????"
 
 #: src/tables/settings/ApiCallTable.tsx:319
 msgid "Filter by call status"
-msgstr ""
+msgstr "???????"
 
 #: src/tables/settings/ApiCallTable.tsx:328
 msgid "Filter by HTTP method"
-msgstr ""
+msgstr "? HTTP ????"
 
 #: src/tables/settings/ApiCallTable.tsx:340
 msgid "Delete API Call"
-msgstr ""
+msgstr "?? API ??"
 
 #: src/tables/settings/ApiCallTable.tsx:367
 msgid "API Call"
-msgstr ""
+msgstr "API ??"
 
 #: src/tables/settings/ApiTokenTable.tsx:52
 #: src/tables/settings/ApiTokenTable.tsx:71

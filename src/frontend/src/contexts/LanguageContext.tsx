@@ -14,6 +14,49 @@ import { fetchGlobalStates } from '../states/states';
 export const defaultLocale = 'en';
 
 /*
+ * Aliases mapping common locale codes to the matching translation catalog name.
+ * Django uses (for example) 'zh-hans' as the language code, while the frontend
+ * translation catalogs are named 'zh_Hans'
+ */
+const LOCALE_ALIASES: Record<string, string> = {
+  'zh-cn': 'zh_Hans',
+  'zh-sg': 'zh_Hans',
+  'zh-hans': 'zh_Hans',
+  'zh-tw': 'zh_Hant',
+  'zh-hk': 'zh_Hant',
+  'zh-mo': 'zh_Hant',
+  'zh-hant': 'zh_Hant'
+};
+
+/*
+ * Resolve a locale identifier (e.g. 'zh-hans', 'zh_Hans', 'en-US') to a
+ * translation catalog name from getSupportedLanguages().
+ */
+export function resolveCatalogLocale(
+  locale: string | null | undefined
+): string | null {
+  if (!locale) return null;
+
+  const normalized = locale.replaceAll('_', '-').toLowerCase();
+
+  if (LOCALE_ALIASES[normalized]) {
+    return LOCALE_ALIASES[normalized];
+  }
+
+  const supported = Object.keys(getSupportedLanguages());
+
+  const exact = supported.find(
+    (key) => key.replaceAll('_', '-').toLowerCase() === normalized
+  );
+
+  if (exact) return exact;
+
+  const base = normalized.split('-')[0];
+
+  return supported.find((key) => key.toLowerCase() === base) ?? null;
+}
+
+/*
  * Function which returns a record of supported languages.
  * Note that this is not a constant, as it is used in the LanguageSelect component
  */
@@ -75,21 +118,16 @@ export function LanguageContext({
     // 2. Server default locale
     // 3. English (fallback)
 
-    let locale: string | null = activeLocale;
-
-    if (!!language) {
-      locale = language;
-    } else if (!!server.default_locale) {
-      locale = server.default_locale;
-    } else {
-      locale = defaultLocale;
-    }
+    const locale: string =
+      resolveCatalogLocale(language) ||
+      resolveCatalogLocale(server.default_locale) ||
+      defaultLocale;
 
     if (locale != activeLocale) {
       setActiveLocale(locale);
       activateLocale(locale);
     }
-  }, [activeLocale, language, server.default_locale, defaultLocale]);
+  }, [activeLocale, language, server.default_locale]);
 
   const [loadedState, setLoadedState] = useState<
     'loading' | 'loaded' | 'error'
@@ -99,12 +137,11 @@ export function LanguageContext({
   useEffect(() => {
     isMounted.current = true;
 
-    let lang: string = language || defaultLocale;
-
-    // Ensure that the selected language is supported
-    if (!Object.keys(getSupportedLanguages()).includes(lang)) {
-      lang = defaultLocale;
-    }
+    // Resolve the active language, falling back to the server default language
+    const lang: string =
+      resolveCatalogLocale(language) ||
+      resolveCatalogLocale(server.default_locale) ||
+      defaultLocale;
 
     activateLocale(lang)
       .then(() => {
@@ -130,10 +167,14 @@ export function LanguageContext({
           locales.push('en-us');
         }
 
-        // Ensure that the locales are properly formatted
-        const new_locales = locales
-          .map((locale) => locale?.replaceAll('_', '-').toLowerCase())
-          .join(', ');
+        // Ensure that the locales are properly formatted and deduplicated
+        const new_locales = Array.from(
+          new Set(
+            locales.map((locale) =>
+              locale?.replaceAll('_', '-').toLowerCase()
+            )
+          )
+        ).join(', ');
 
         if (new_locales == api.defaults.headers.common['Accept-Language']) {
           return;
@@ -160,7 +201,7 @@ export function LanguageContext({
     return () => {
       isMounted.current = false;
     };
-  }, [language]);
+  }, [language, server.default_locale]);
 
   if (loadedState === 'loading') {
     return <LoadingOverlay visible={true} />;
@@ -194,12 +235,16 @@ export async function activateLocale(locale: string | null) {
     locale = getPriorityLocale();
   }
 
-  const localeDir = locale.split('-')[0]; // Extract the base locale (e.g., 'en' from 'en-US')
+  // Resolve the locale to a supported translation catalog
+  // (e.g. Django's 'zh-hans' maps to the 'zh_Hans' catalog)
+  const catalogLocale = resolveCatalogLocale(locale) || defaultLocale;
 
   try {
-    const { messages } = await import(`../locales/${localeDir}/messages.ts`);
-    i18n.load(locale, messages);
-    i18n.activate(locale);
+    const { messages } = await import(
+      `../locales/${catalogLocale}/messages.ts`
+    );
+    i18n.load(catalogLocale, messages);
+    i18n.activate(catalogLocale);
     markLocaleReady();
   } catch (err) {
     console.error(`Failed to load locale ${locale}:`, err);

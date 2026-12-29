@@ -134,8 +134,9 @@ COPY tasks.py \
      src/backend/requirements.txt \
      src/backend/InvenTree/gunicorn.conf.py \
      contrib/container/init.sh \
+     contrib/container/railway-start.sh \
      ./
-RUN chmod +x init.sh
+RUN chmod +x init.sh railway-start.sh
 
 # Copy source code
 COPY src/backend/InvenTree ${INVENTREE_BACKEND_DIR}/InvenTree

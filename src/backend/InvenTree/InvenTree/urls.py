@@ -19,6 +19,7 @@ from sesame.views import LoginView
 import audit.api
 import build.api
 import common.api
+import common.milestone_api
 import company.api
 import importer.api
 import InvenTree.logging  # noqa: F401 - ensure logging handlers are registered
@@ -65,6 +66,7 @@ apipatterns = [
     path('importer/', include(importer.api.importer_api_urls)),
     path('label/', include(report.api.label_api_urls)),
     path('machine/', include(machine.api.machine_api_urls)),
+    path('milestones/', include(common.milestone_api.milestone_api_urls)),
     path('order/', include(order.api.order_api_urls)),
     path('part/', include(part.api.part_api_urls)),
     path('pricing/', include(pricing.api.pricing_api_urls)),

@@ -1,0 +1,669 @@
+"""Lightweight programme / milestone dashboard API.
+
+Provides a simple, self-contained milestone tracker which does not require any
+database migrations: programme and milestone records are persisted in a JSON
+file inside the InvenTree data directory.
+
+API endpoints (mounted at ``/api/milestones/``):
+
+- ``GET/POST  programmes/``                          : list / create programmes
+- ``GET/PUT/PATCH/DELETE programmes/<pid>/``         : retrieve / update / delete a programme
+- ``POST      programmes/<pid>/milestones/``         : create a milestone
+- ``GET/PUT/PATCH/DELETE milestones/<mid>/``         : retrieve / update / delete a milestone
+"""
+
+import json
+import os
+import tempfile
+import threading
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from django.conf import settings
+from django.urls import path
+from django.utils import timezone
+from rest_framework import permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+# Serialize read-modify-write access to the JSON data file
+_STORAGE_LOCK = threading.RLock()
+
+# Number of days before a target date at which a milestone is "due soon"
+DUE_SOON_DAYS = 7
+
+DATE_FORMAT = '%Y-%m-%d'
+
+
+def _storage_file() -> Path:
+    """Return the path to the JSON data file (stored in the data directory)."""
+    data_dir = Path(settings.MEDIA_ROOT).resolve().parent
+    return data_dir / 'milestone_dashboard.json'
+
+
+def _load_data() -> dict:
+    """Load the programme data from disk."""
+    path = _storage_file()
+
+    if not path.exists():
+        return {'programmes': []}
+
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {'programmes': []}
+
+    if not isinstance(data, dict) or not isinstance(data.get('programmes'), list):
+        return {'programmes': []}
+
+    return data
+
+
+def _save_data(data: dict) -> None:
+    """Atomically write the programme data to disk."""
+    path = _storage_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    fd, tmp_name = tempfile.mkstemp(
+        prefix='milestone_dashboard.', suffix='.tmp', dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if os.path.exists(tmp_name):
+            try:
+                os.remove(tmp_name)
+            except OSError:
+                pass
+
+
+def _new_id() -> str:
+    """Return a new unique identifier."""
+    return uuid.uuid4().hex[:12]
+
+
+def _parse_date(value, field: str, errors: list) -> str | None:
+    """Validate an optional ``YYYY-MM-DD`` date value."""
+    if value is None or value == '':
+        return None
+
+    if not isinstance(value, str):
+        errors.append(f'{field}: expected a date string (YYYY-MM-DD)')
+        return None
+
+    value = value.strip()
+    if not value:
+        return None
+
+    try:
+        datetime.strptime(value, DATE_FORMAT)
+    except ValueError:
+        errors.append(f'{field}: invalid date "{value}" (expected YYYY-MM-DD)')
+        return None
+
+    return value
+
+
+def _to_date(value: str | None) -> date | None:
+    """Convert a stored date string into a ``date`` object."""
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, DATE_FORMAT).date()
+    except (ValueError, TypeError):
+        return None
+
+
+def _clean_text(value, max_length: int = 200) -> str:
+    """Normalize a text value."""
+    if value is None:
+        return ''
+    return str(value).strip()[:max_length]
+
+
+def _clamp_progress(value) -> int:
+    """Clamp a progress value to the range 0..100."""
+    try:
+        number = int(round(float(value)))
+    except (TypeError, ValueError):
+        number = 0
+    return max(0, min(100, number))
+
+
+def _clamp_weight(value) -> float:
+    """Clamp a milestone weight to a non-negative value."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = 1.0
+    if number < 0:
+        number = 0.0
+    return round(number, 3)
+
+
+def _validate_milestone(payload: dict, existing: dict | None = None) -> tuple[dict, list]:
+    """Validate and merge milestone payload data."""
+    errors: list = []
+    base = existing or {}
+
+    name = _clean_text(
+        payload.get('name', base.get('name', '')), max_length=200
+    )
+    if not name:
+        errors.append('name: this field is required')
+
+    target_date = _parse_date(
+        payload.get('target_date', base.get('target_date')), 'target_date', errors
+    )
+    actual_date = _parse_date(
+        payload.get('actual_date', base.get('actual_date')), 'actual_date', errors
+    )
+
+    if actual_date:
+        progress = 100
+    else:
+        progress = _clamp_progress(payload.get('progress', base.get('progress', 0)))
+
+    weight = _clamp_weight(payload.get('weight', base.get('weight', 1)))
+    notes = _clean_text(payload.get('notes', base.get('notes', '')), max_length=2000)
+
+    milestone = {
+        **base,
+        'id': base.get('id') or _new_id(),
+        'name': name,
+        'target_date': target_date,
+        'actual_date': actual_date,
+        'progress': progress,
+        'weight': weight,
+        'notes': notes,
+    }
+
+    return milestone, errors
+
+
+def _validate_programme(payload: dict, existing: dict | None = None) -> tuple[dict, list]:
+    """Validate and merge programme payload data."""
+    errors: list = []
+    base = existing or {}
+
+    name = _clean_text(payload.get('name', base.get('name', '')), max_length=200)
+    if not name:
+        errors.append('name: this field is required')
+
+    description = _clean_text(
+        payload.get('description', base.get('description', '')), max_length=2000
+    )
+    start_date = _parse_date(
+        payload.get('start_date', base.get('start_date')), 'start_date', errors
+    )
+    target_date = _parse_date(
+        payload.get('target_date', base.get('target_date')), 'target_date', errors
+    )
+
+    if start_date and target_date:
+        start = _to_date(start_date)
+        target = _to_date(target_date)
+        if start and target and target < start:
+            errors.append('target_date: must not be before start_date')
+
+    programme = {
+        **base,
+        'id': base.get('id') or _new_id(),
+        'name': name,
+        'description': description,
+        'start_date': start_date,
+        'target_date': target_date,
+        'milestones': base.get('milestones', []),
+        'created_at': base.get('created_at') or timezone.now().isoformat(),
+    }
+
+    return programme, errors
+
+
+def _enrich_milestone(milestone: dict, today: date) -> dict:
+    """Return a copy of the milestone with derived progress / status fields."""
+    item = dict(milestone)
+
+    target = _to_date(item.get('target_date'))
+    actual = _to_date(item.get('actual_date'))
+
+    if actual:
+        progress = 100
+    else:
+        progress = _clamp_progress(item.get('progress', 0))
+
+    if actual:
+        status_value = 'completed'
+    elif not target:
+        status_value = 'no_target'
+    elif target < today:
+        status_value = 'overdue'
+    elif (target - today).days <= DUE_SOON_DAYS:
+        status_value = 'due_soon'
+    else:
+        status_value = 'on_track'
+
+    variance_days = None
+    if actual and target:
+        variance_days = (actual - target).days
+
+    item['progress'] = progress
+    item['status'] = status_value
+    item['variance_days'] = variance_days
+    item['days_to_target'] = (target - today).days if target else None
+
+    return item
+
+
+def _estimate_eta(
+    programme: dict, milestones: list[dict], progress: float, actual_end: date | None, today: date
+) -> dict:
+    """Calculate a simple, linear ETA for a programme."""
+    target = _to_date(programme.get('target_date'))
+
+    if milestones and progress >= 100:
+        eta_date = actual_end or today
+        vs_target = (eta_date - target).days if target else None
+        return {
+            'date': eta_date.isoformat(),
+            'basis': 'completed',
+            'days_remaining': 0,
+            'vs_target_days': vs_target,
+            'status': 'completed',
+        }
+
+    start = _to_date(programme.get('start_date'))
+
+    if progress > 0 and start and today > start:
+        elapsed = max((today - start).days, 1)
+
+        # Linear extrapolation: assume progress accrues at a constant rate
+        total_days = elapsed * 100.0 / progress
+        eta_date = start + timedelta(days=round(total_days))
+
+        if eta_date < today:
+            eta_date = today
+
+        days_remaining = (eta_date - today).days
+        vs_target = (eta_date - target).days if target else None
+
+        if vs_target is None:
+            eta_status = 'unknown'
+        elif vs_target < 0:
+            eta_status = 'ahead'
+        elif vs_target == 0:
+            eta_status = 'on_time'
+        else:
+            eta_status = 'behind'
+
+        return {
+            'date': eta_date.isoformat(),
+            'basis': 'progress_rate',
+            'days_remaining': days_remaining,
+            'vs_target_days': vs_target,
+            'status': eta_status,
+        }
+
+    return {
+        'date': None,
+        'basis': 'insufficient_data',
+        'days_remaining': None,
+        'vs_target_days': None,
+        'status': 'unknown',
+    }
+
+
+def _enrich_programme(programme: dict, today: date | None = None) -> dict:
+    """Return a copy of the programme with derived summary metrics."""
+    today = today or timezone.localdate()
+
+    raw_milestones = programme.get('milestones') or []
+    milestones = [_enrich_milestone(m, today) for m in raw_milestones]
+
+    # Sort milestones by target date (undated items last), then by name
+    milestones.sort(
+        key=lambda m: (m.get('target_date') is None, m.get('target_date') or '', m.get('name') or '')
+    )
+
+    total_weight = sum(_clamp_weight(m.get('weight', 1)) for m in milestones)
+
+    if milestones and total_weight > 0:
+        weighted = sum(
+            m['progress'] * _clamp_weight(m.get('weight', 1)) for m in milestones
+        )
+        progress = round(weighted / total_weight, 1)
+    elif milestones:
+        progress = round(sum(m['progress'] for m in milestones) / len(milestones), 1)
+    else:
+        progress = 0.0
+
+    completed = [m for m in milestones if m['status'] == 'completed']
+    completed_count = len(completed)
+
+    actual_dates = [_to_date(m.get('actual_date')) for m in completed]
+    actual_dates = [d for d in actual_dates if d]
+    actual_end = max(actual_dates) if actual_dates else None
+
+    target = _to_date(programme.get('target_date'))
+
+    if milestones and progress >= 100:
+        status_value = 'completed'
+    elif target and target < today and progress < 100:
+        status_value = 'overdue'
+    elif milestones:
+        status_value = 'in_progress'
+    else:
+        status_value = 'empty'
+
+    variance_days = None
+    if status_value == 'completed' and actual_end and target:
+        variance_days = (actual_end - target).days
+
+    result = dict(programme)
+    result['milestones'] = milestones
+    result['summary'] = {
+        'milestone_count': len(milestones),
+        'completed_count': completed_count,
+        'progress': progress,
+        'status': status_value,
+        'start_date': programme.get('start_date'),
+        'target_date': programme.get('target_date'),
+        'actual_end_date': actual_end.isoformat() if actual_end else None,
+        'variance_days': variance_days,
+        'days_to_target': (target - today).days if target else None,
+        'eta': _estimate_eta(programme, milestones, progress, actual_end, today),
+    }
+
+    return result
+
+
+def _find_programme(data: dict, programme_id: str) -> dict | None:
+    for programme in data['programmes']:
+        if programme.get('id') == programme_id:
+            return programme
+    return None
+
+
+def _find_milestone(data: dict, milestone_id: str) -> tuple[dict | None, dict | None]:
+    for programme in data['programmes']:
+        for milestone in programme.get('milestones', []):
+            if milestone.get('id') == milestone_id:
+                return programme, milestone
+    return None, None
+
+
+class _StaffWriteMixin:
+    """Require staff privileges for write operations."""
+
+    @staticmethod
+    def _staff_denied(request):
+        if not request.user or not request.user.is_staff:
+            return Response(
+                {'detail': 'Staff privileges required'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return None
+
+
+class ProgrammeList(_StaffWriteMixin, APIView):
+    """List all programmes, or create a new programme."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        with _STORAGE_LOCK:
+            data = _load_data()
+
+        today = timezone.localdate()
+        programmes = [_enrich_programme(p, today) for p in data['programmes']]
+        programmes.sort(key=lambda p: (p.get('name') or '').lower())
+
+        return Response({'programmes': programmes})
+
+    def post(self, request):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        payload = request.data if isinstance(request.data, dict) else {}
+        programme, errors = _validate_programme(payload)
+
+        if errors:
+            return Response({'errors': errors}, status=status.HTTP_400_BAD_REQUEST)
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            data['programmes'].append(programme)
+            _save_data(data)
+
+        return Response(
+            _enrich_programme(programme), status=status.HTTP_201_CREATED
+        )
+
+
+class ProgrammeDetail(_StaffWriteMixin, APIView):
+    """Retrieve, update or delete a single programme."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, programme_id: str):
+        with _STORAGE_LOCK:
+            data = _load_data()
+            programme = _find_programme(data, programme_id)
+
+        if not programme:
+            return Response(
+                {'detail': 'Programme not found'}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(_enrich_programme(programme))
+
+    def put(self, request, programme_id: str):
+        return self._update(request, programme_id)
+
+    def patch(self, request, programme_id: str):
+        return self._update(request, programme_id)
+
+    def _update(self, request, programme_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            existing = _find_programme(data, programme_id)
+
+            if not existing:
+                return Response(
+                    {'detail': 'Programme not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            programme, errors = _validate_programme(payload, existing)
+
+            if errors:
+                return Response(
+                    {'errors': errors}, status=status.HTTP_400_BAD_REQUEST
+                )
+
+            index = data['programmes'].index(existing)
+            data['programmes'][index] = programme
+            _save_data(data)
+
+        return Response(_enrich_programme(programme))
+
+    def delete(self, request, programme_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            existing = _find_programme(data, programme_id)
+
+            if not existing:
+                return Response(
+                    {'detail': 'Programme not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            data['programmes'].remove(existing)
+            _save_data(data)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MilestoneList(_StaffWriteMixin, APIView):
+    """Create a new milestone within a programme."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, programme_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            programme = _find_programme(data, programme_id)
+
+            if not programme:
+                return Response(
+                    {'detail': 'Programme not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            milestone, errors = _validate_milestone(payload)
+
+            if errors:
+                return Response(
+                    {'errors': errors}, status=status.HTTP_400_BAD_REQUEST
+                )
+
+            programme.setdefault('milestones', []).append(milestone)
+            _save_data(data)
+
+            enriched = _enrich_programme(programme)
+
+        created = next(
+            (m for m in enriched['milestones'] if m.get('id') == milestone['id']),
+            milestone,
+        )
+
+        return Response(created, status=status.HTTP_201_CREATED)
+
+
+class MilestoneDetail(_StaffWriteMixin, APIView):
+    """Retrieve, update or delete a single milestone."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, milestone_id: str):
+        with _STORAGE_LOCK:
+            data = _load_data()
+            _, milestone = _find_milestone(data, milestone_id)
+
+        if not milestone:
+            return Response(
+                {'detail': 'Milestone not found'}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(_enrich_milestone(milestone, timezone.localdate()))
+
+    def put(self, request, milestone_id: str):
+        return self._update(request, milestone_id)
+
+    def patch(self, request, milestone_id: str):
+        return self._update(request, milestone_id)
+
+    def _update(self, request, milestone_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            programme, existing = _find_milestone(data, milestone_id)
+
+            if not programme or not existing:
+                return Response(
+                    {'detail': 'Milestone not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            milestone, errors = _validate_milestone(payload, existing)
+
+            if errors:
+                return Response(
+                    {'errors': errors}, status=status.HTTP_400_BAD_REQUEST
+                )
+
+            milestones = programme['milestones']
+            index = milestones.index(existing)
+            milestones[index] = milestone
+            _save_data(data)
+
+            enriched = _enrich_programme(programme)
+
+        updated = next(
+            (m for m in enriched['milestones'] if m.get('id') == milestone['id']),
+            milestone,
+        )
+
+        return Response(updated)
+
+    def delete(self, request, milestone_id: str):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        with _STORAGE_LOCK:
+            data = _load_data()
+            programme, existing = _find_milestone(data, milestone_id)
+
+            if not programme or not existing:
+                return Response(
+                    {'detail': 'Milestone not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            programme['milestones'].remove(existing)
+            _save_data(data)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+milestone_api_urls = [
+    path(
+        'programmes/',
+        ProgrammeList.as_view(),
+        name='api-milestone-programme-list',
+    ),
+    path(
+        'programmes/<str:programme_id>/',
+        ProgrammeDetail.as_view(),
+        name='api-milestone-programme-detail',
+    ),
+    path(
+        'programmes/<str:programme_id>/milestones/',
+        MilestoneList.as_view(),
+        name='api-milestone-list',
+    ),
+    path(
+        'milestones/<str:milestone_id>/',
+        MilestoneDetail.as_view(),
+        name='api-milestone-detail',
+    ),
+]

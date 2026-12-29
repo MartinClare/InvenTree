@@ -1,0 +1,1 @@
+# InvenTree builtin UI plugins

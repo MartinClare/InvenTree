@@ -213,7 +213,7 @@ msgstr "CSRF 校验失败。请正确配置 INVENTREE_SITE_URL 与 INVENTREE_TRU
 
 #: InvenTree/middleware.py:182
 msgid "Null characters are not allowed in the URL"
-msgstr ""
+msgstr "URL ?????????"
 
 #: InvenTree/middleware.py:260
 msgid "You must enable two-factor authentication before doing anything else."
@@ -221,7 +221,7 @@ msgstr "您必须启用双重身份验证才能进行后续操作。"
 
 #: InvenTree/mixins.py:27
 msgid "Invalid data - expected a dictionary"
-msgstr ""
+msgstr "???? - ??????"
 
 #: InvenTree/models.py:172
 msgid "Server Error"
@@ -477,11 +477,11 @@ msgstr "InvenTree有可用更新"
 
 #: InvenTree/validators.py:35
 msgid "Null characters are not allowed."
-msgstr ""
+msgstr "?????????"
 
 #: InvenTree/validators.py:54
 msgid "Invalid regular expression"
-msgstr ""
+msgstr "???????"
 
 #: InvenTree/validators.py:76 InvenTree/validators.py:81
 msgid "Invalid physical unit"
@@ -2904,31 +2904,31 @@ msgstr "主题最后更新的日期和时间"
 
 #: common/models.py:4176
 msgid "Success"
-msgstr ""
+msgstr "??"
 
 #: common/models.py:4177
 msgid "HTTP Error"
-msgstr ""
+msgstr "HTTP ??"
 
 #: common/models.py:4178
 msgid "API Error"
-msgstr ""
+msgstr "API ??"
 
 #: common/models.py:4179
 msgid "Decode Error"
-msgstr ""
+msgstr "????"
 
 #: common/models.py:4180
 msgid "Timeout"
-msgstr ""
+msgstr "??"
 
 #: common/models.py:4181
 msgid "Connection Error"
-msgstr ""
+msgstr "????"
 
 #: common/models.py:4182
 msgid "Blocked"
-msgstr ""
+msgstr "???"
 
 #: common/models.py:4183 templates/config_error.html:6
 #: templates/config_error.html:10
@@ -2937,15 +2937,15 @@ msgstr "配置错误"
 
 #: common/models.py:4184
 msgid "Exception"
-msgstr ""
+msgstr "??"
 
 #: common/models.py:4189
 msgid "API Call"
-msgstr ""
+msgstr "API ??"
 
 #: common/models.py:4190
 msgid "API Calls"
-msgstr ""
+msgstr "API ??"
 
 #: common/models.py:4195 importer/models.py:615
 msgid "ID"
@@ -2953,31 +2953,31 @@ msgstr "ID"
 
 #: common/models.py:4202
 msgid "Plugin which made this call"
-msgstr ""
+msgstr "????????"
 
 #: common/models.py:4209
 msgid "Label for this call, provided by the plugin"
-msgstr ""
+msgstr "????????????"
 
 #: common/models.py:4212
 msgid "Method"
-msgstr ""
+msgstr "??"
 
 #: common/models.py:4214
 msgid "URL"
-msgstr ""
+msgstr "URL"
 
 #: common/models.py:4214
 msgid "Request URL"
-msgstr ""
+msgstr "?? URL"
 
 #: common/models.py:4217
 msgid "Request Headers"
-msgstr ""
+msgstr "???"
 
 #: common/models.py:4220
 msgid "Request Body"
-msgstr ""
+msgstr "???"
 
 #: common/models.py:4225 stock/api.py:851
 msgid "Status Code"
@@ -2985,19 +2985,19 @@ msgstr "状态代码"
 
 #: common/models.py:4226
 msgid "HTTP status code of the response"
-msgstr ""
+msgstr "??? HTTP ???"
 
 #: common/models.py:4230
 msgid "Response Headers"
-msgstr ""
+msgstr "???"
 
 #: common/models.py:4233
 msgid "Response Body"
-msgstr ""
+msgstr "???"
 
 #: common/models.py:4236
 msgid "Content Type"
-msgstr ""
+msgstr "????"
 
 #: common/models.py:4244 order/models.py:852 order/models.py:1666
 #: order/models.py:3669 order/models.py:4142 stock/serializers.py:1114
@@ -3007,7 +3007,7 @@ msgstr "状态"
 
 #: common/models.py:4245
 msgid "Outcome of this call"
-msgstr ""
+msgstr "??????"
 
 #: common/models.py:4248 machine/machine_types/label_printer.py:242
 msgid "Error"
@@ -3015,23 +3015,23 @@ msgstr "错误"
 
 #: common/models.py:4251
 msgid "Duration"
-msgstr ""
+msgstr "??"
 
 #: common/models.py:4251
 msgid "Duration in milliseconds"
-msgstr ""
+msgstr "??????"
 
 #: common/models.py:4255
 msgid "Attempts"
-msgstr ""
+msgstr "????"
 
 #: common/models.py:4255
 msgid "Number of requests sent"
-msgstr ""
+msgstr "???????"
 
 #: common/models.py:4265
 msgid "User whose request triggered this call"
-msgstr ""
+msgstr "????????"
 
 #: common/notifications.py:57
 #, python-brace-format
@@ -3201,11 +3201,11 @@ msgstr "与此实例关联的参数数量"
 
 #: common/serializers.py:1560
 msgid "Calls in the last 24 hours"
-msgstr ""
+msgstr "?? 24 ??????"
 
 #: common/serializers.py:1563
 msgid "Failed calls in the last 24 hours"
-msgstr ""
+msgstr "?? 24 ????????"
 
 #: common/setting/system.py:30
 msgid "Invalid company"
@@ -3715,55 +3715,55 @@ msgstr "启用插件来处理发送/接收邮件"
 
 #: common/setting/system.py:614
 msgid "Record API Calls"
-msgstr ""
+msgstr "?? API ??"
 
 #: common/setting/system.py:615
 msgid "Record calls made by plugins to external APIs"
-msgstr ""
+msgstr "??????? API ???"
 
 #: common/setting/system.py:621
 msgid "Record API Call Content"
-msgstr ""
+msgstr "?? API ????"
 
 #: common/setting/system.py:623
 msgid "Record the request and response content of API calls made by plugins"
-msgstr ""
+msgstr "??????? API ??????????"
 
 #: common/setting/system.py:627
 msgid "All calls"
-msgstr ""
+msgstr "????"
 
 #: common/setting/system.py:628
 msgid "Failed calls only"
-msgstr ""
+msgstr "?????"
 
 #: common/setting/system.py:629
 msgid "Never"
-msgstr ""
+msgstr "??"
 
 #: common/setting/system.py:633
 msgid "API Call Content Size"
-msgstr ""
+msgstr "API ??????"
 
 #: common/setting/system.py:635
 msgid "Request and response content of API calls is truncated to this size"
-msgstr ""
+msgstr "API ?????????????????"
 
 #: common/setting/system.py:642
 msgid "API Call Retention"
-msgstr ""
+msgstr "API ??????"
 
 #: common/setting/system.py:644
 msgid "Recorded API calls are deleted after this number of days (0 = keep forever)"
-msgstr ""
+msgstr "???? API ????????????0 = ?????"
 
 #: common/setting/system.py:651
 msgid "API Call Error Threshold"
-msgstr ""
+msgstr "API ??????"
 
 #: common/setting/system.py:653
 msgid "Add an entry to the error log after this number of consecutive failed API calls (0 = never)"
-msgstr ""
+msgstr "????? API ??????????????????????0 = ???"
 
 #: common/setting/system.py:659
 msgid "Enable project codes"
@@ -4645,11 +4645,11 @@ msgstr "订购多个"
 
 #: company/models.py:1019
 msgid "Lead Time"
-msgstr ""
+msgstr "???"
 
 #: company/models.py:1020
 msgid "Supplier lead time, in days"
-msgstr ""
+msgstr "?????????"
 
 #: company/models.py:1029
 msgid "Quantity available from supplier"
@@ -5027,7 +5027,7 @@ msgstr "无法将数据文件解码为文本"
 
 #: importer/operations.py:271
 msgid "Data file contains invalid characters"
-msgstr ""
+msgstr "??????????"
 
 #: importer/operations.py:275
 msgid "Invalid data file dimensions"
@@ -7487,7 +7487,7 @@ msgstr "您无权复制物料清单"
 
 #: part/serializers.py:1021
 msgid "You do not have permission to create initial stock"
-msgstr ""
+msgstr "???????????"
 
 #: part/serializers.py:1037
 msgid "Image file does not exist"
@@ -8564,7 +8564,7 @@ msgstr "内置 InvenTree 常用 URL"
 
 #: plugin/builtin/integration/currency_exchange.py:56
 msgid "Blend of all providers (widest currency coverage)"
-msgstr ""
+msgstr "???????????????"
 
 #: plugin/builtin/integration/currency_exchange.py:108
 msgid "InvenTree Currency Exchange"
@@ -8576,11 +8576,11 @@ msgstr "默认货币兑换集成"
 
 #: plugin/builtin/integration/currency_exchange.py:114
 msgid "Rate Provider"
-msgstr ""
+msgstr "?????"
 
 #: plugin/builtin/integration/currency_exchange.py:116
 msgid "Central bank or institution which publishes the exchange rates"
-msgstr ""
+msgstr "????????????"
 
 #: plugin/builtin/integration/machine_types.py:16
 msgid "InvenTree Machines"
@@ -8931,15 +8931,15 @@ msgstr "示例库存表格操作"
 
 #: plugin/samples/integration/user_interface_sample.py:259
 msgid "Table View"
-msgstr ""
+msgstr "????"
 
 #: plugin/samples/integration/user_interface_sample.py:260
 msgid "Render delimited text files as a table"
-msgstr ""
+msgstr "????????????"
 
 #: plugin/serializers.py:33
 msgid "Metadata must be a JSON object"
-msgstr ""
+msgstr "?????? JSON ??"
 
 #: plugin/serializers.py:104
 msgid "Source File"
@@ -10916,15 +10916,15 @@ msgstr "客户退回"
 
 #: stock/status_codes.py:160
 msgid "Stock allocated"
-msgstr ""
+msgstr "?????"
 
 #: stock/status_codes.py:161
 msgid "Stock allocation edited"
-msgstr ""
+msgstr "???????"
 
 #: stock/status_codes.py:162
 msgid "Stock deallocated"
-msgstr ""
+msgstr "???????"
 
 #: stock/system_settings.py:12
 msgid "Delete Depleted Stock"
