@@ -26,29 +26,39 @@ for attempt in $(seq 1 60); do
     sleep 10
 done
 
-# Launch the production web server (gunicorn) in the background
-gunicorn -c ./gunicorn.conf.py InvenTree.wsgi \
-    -b "${INVENTREE_WEB_ADDR:-0.0.0.0}:${INVENTREE_WEB_PORT:-8000}" \
-    --chdir "${INVENTREE_BACKEND_DIR}/InvenTree" &
-GUNICORN_PID=$!
+start_gunicorn() {
+    gunicorn -c ./gunicorn.conf.py InvenTree.wsgi \
+        -b "${INVENTREE_WEB_ADDR:-0.0.0.0}:${INVENTREE_WEB_PORT:-8000}" \
+        --chdir "${INVENTREE_BACKEND_DIR}/InvenTree" &
+    GUNICORN_PID=$!
 
-# Wait for the web server to become healthy before starting the worker
-# (avoids racing first-start initialisation tasks against the web server)
-for attempt in $(seq 1 90); do
-    if curl -fsS "http://localhost:${INVENTREE_WEB_PORT:-8000}/api/system/health/" >/dev/null 2>&1; then
-        break
-    fi
-    if ! kill -0 "$GUNICORN_PID" 2>/dev/null; then
-        wait "$GUNICORN_PID"
-        exit 1
-    fi
-    sleep 2
-done
+    # Wait for the web server to become healthy
+    for attempt in $(seq 1 90); do
+        if curl -fsS "http://localhost:${INVENTREE_WEB_PORT:-8000}/api/system/health/" >/dev/null 2>&1; then
+            break
+        fi
+        if ! kill -0 "$GUNICORN_PID" 2>/dev/null; then
+            wait "$GUNICORN_PID"
+            exit 1
+        fi
+        sleep 2
+    done
+}
+
+# First pass: initialise the plugin registry / plugin configuration on fresh databases
+start_gunicorn
 
 # Collect plugin static files now that the plugin registry and database are
 # fully initialised (on a brand-new database the registry is only ready after
 # the web server has started once)
 python3 src/backend/InvenTree/manage.py collectplugins || true
+
+# Restart gunicorn so WhiteNoise re-scans STATIC_ROOT and serves the newly
+# collected plugin assets
+kill "$GUNICORN_PID" 2>/dev/null || true
+wait "$GUNICORN_PID" 2>/dev/null || true
+
+start_gunicorn
 
 # Start the background worker, restarting it if it exits unexpectedly
 (
