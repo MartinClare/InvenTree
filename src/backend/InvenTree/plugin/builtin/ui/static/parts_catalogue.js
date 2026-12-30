@@ -137,11 +137,23 @@ function isStaffUser(context) {
   const user = context?.user;
   if (!user) return false;
   try {
-    if (typeof user.isStaff === 'function') return !!user.isStaff();
+    if (typeof user.isStaff === 'function' && user.isStaff()) return true;
+    if (typeof user.isSuperuser === 'function' && user.isSuperuser()) return true;
+    if (typeof user.hasChangeRole === 'function') {
+      return !!(
+        user.hasChangeRole('part') ||
+        user.hasChangeRole('bom') ||
+        user.hasChangeRole('part_category')
+      );
+    }
+    const roles = user.roles || {};
+    return ['part', 'bom', 'part_category'].some(
+      (role) => Array.isArray(roles[role]) && roles[role].includes('change')
+    );
   } catch {
     // ignore
   }
-  return !!(user.is_staff || user.isStaff);
+  return !!(user.is_staff || user.is_superuser);
 }
 
 function extractError(error, fallback) {

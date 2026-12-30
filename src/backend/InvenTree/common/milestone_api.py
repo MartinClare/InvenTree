@@ -668,16 +668,40 @@ def _find_component(data: dict, component_id: str) -> tuple[dict | None, dict | 
 
 
 class _StaffWriteMixin:
-    """Require staff privileges for write operations."""
+    """Require edit privileges for write operations."""
 
     @staticmethod
     def _staff_denied(request):
-        if not request.user or not request.user.is_staff:
+        user = request.user
+
+        if not user or not user.is_authenticated:
             return Response(
-                {'detail': 'Staff privileges required'},
-                status=status.HTTP_403_FORBIDDEN,
+                {'detail': 'Authentication required'},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
-        return None
+
+        if user.is_superuser or user.is_staff:
+            return None
+
+        # Non-admin users with add/change permissions on parts or BOM may also edit
+        try:
+            from users.permissions import check_user_role
+
+            allowed = any(
+                check_user_role(user, role, perm)
+                for role in ('part', 'bom', 'part_category')
+                for perm in ('add', 'change')
+            )
+        except Exception:  # pragma: no cover
+            allowed = False
+
+        if allowed:
+            return None
+
+        return Response(
+            {'detail': 'Edit privileges required'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
 
 class ProgrammeList(_StaffWriteMixin, APIView):
