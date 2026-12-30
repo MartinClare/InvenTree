@@ -470,9 +470,39 @@ def _enrich_programme(programme: dict, today: date | None = None) -> dict:
         for component in components:
             component['part_detail'] = None
 
+    product_part = None
+    product_part_id = programme.get('product_part_id')
+    if product_part_id:
+        from django.db.models import Sum
+
+        from build.models import Build
+        from part.models import BomItem, Part
+        from stock.models import StockItem
+
+        product = Part.objects.filter(pk=product_part_id).first()
+        if product:
+            in_stock = (
+                StockItem.objects.filter(part=product).aggregate(total=Sum('quantity'))[
+                    'total'
+                ]
+                or 0
+            )
+            product_part = {
+                'pk': product.pk,
+                'name': product.name,
+                'full_name': getattr(product, 'full_name', None) or product.name,
+                'IPN': getattr(product, 'IPN', '') or '',
+                'in_stock': float(in_stock),
+                'assembly': bool(getattr(product, 'assembly', False)),
+                'salable': bool(getattr(product, 'salable', False)),
+                'bom_item_count': BomItem.objects.filter(part=product).count(),
+                'build_order_count': Build.objects.filter(part=product).count(),
+            }
+
     result = dict(programme)
     result['milestones'] = milestones
     result['components'] = components
+    result['product_part'] = product_part
     result['summary'] = {
         'milestone_count': len(milestones),
         'completed_count': completed_count,
@@ -503,6 +533,115 @@ def _ensure_robot_categories() -> dict:
         categories[key] = category
 
     return categories
+
+
+# Top-level category used for finished robot products (assembly parts)
+PRODUCT_CATEGORY_NAME = '整机'
+
+
+def _ensure_product_category():
+    """Return the top-level part category used for finished robot products."""
+    from part.models import PartCategory
+
+    category = PartCategory.objects.filter(
+        name=PRODUCT_CATEGORY_NAME, parent__isnull=True
+    ).first()
+    if not category:
+        category = PartCategory.objects.create(name=PRODUCT_CATEGORY_NAME, parent=None)
+    return category
+
+
+def _create_product_part(programme: dict) -> int | None:
+    """Create (or reuse) an assembly Part representing the finished robot product."""
+    from part.models import Part
+
+    name = (programme.get('name') or '机器人整机').strip()
+
+    existing = Part.objects.filter(name__iexact=name, assembly=True).first()
+    if existing:
+        return existing.pk
+
+    try:
+        category = _ensure_product_category()
+        part = Part.objects.create(
+            name=name,
+            description=programme.get('description') or f'整机产品：{name}',
+            category=category,
+            active=True,
+            assembly=True,
+            component=False,
+            purchaseable=False,
+            salable=True,
+        )
+        return part.pk
+    except Exception:  # pragma: no cover - never block programme operations
+        return None
+
+
+def _sync_product_bom(programme: dict) -> None:
+    """Sync programme components into the native InvenTree BOM of the product part.
+
+    Only components linked to a real InvenTree Part (``part_id``) can be written
+    into the native BOM. Quantities for duplicate parts are combined.
+    """
+    from decimal import Decimal
+
+    product_id = programme.get('product_part_id')
+    if not product_id:
+        return
+
+    from part.models import BomItem, Part
+
+    product = Part.objects.filter(pk=product_id).first()
+    if not product:
+        return
+
+    totals = {}
+    for component in programme.get('components') or []:
+        sub_id = component.get('part_id')
+        if not sub_id:
+            continue
+        try:
+            qty = int(component.get('qty') or 1)
+        except (TypeError, ValueError):
+            qty = 1
+        if qty > 0:
+            totals[sub_id] = totals.get(sub_id, 0) + qty
+
+    # Rebuild the native BOM for this product so it always mirrors the programme BOM
+    BomItem.objects.filter(part=product).delete()
+
+    for sub_id, qty in totals.items():
+        if sub_id == product.pk or qty <= 0:
+            continue
+        sub_part = Part.objects.filter(pk=sub_id).first()
+        if not sub_part:
+            continue
+        try:
+            item = BomItem(part=product, sub_part=sub_part, quantity=Decimal(qty))
+            item.save()
+        except Exception:  # pragma: no cover - skip invalid lines
+            continue
+
+
+def _ensure_product_part(programme: dict) -> int | None:
+    """Ensure the programme has a linked product (assembly) part and synced BOM."""
+    product_id = programme.get('product_part_id')
+
+    if product_id:
+        from part.models import Part
+
+        if Part.objects.filter(pk=product_id).exists():
+            return product_id
+
+    product_id = _create_product_part(programme)
+    if product_id:
+        programme['product_part_id'] = product_id
+        try:
+            _sync_product_bom(programme)
+        except Exception:  # pragma: no cover
+            pass
+    return product_id
 
 
 def _find_programme(data: dict, programme_id: str) -> dict | None:
@@ -549,6 +688,16 @@ class ProgrammeList(_StaffWriteMixin, APIView):
     def get(self, request):
         with _STORAGE_LOCK:
             data = _load_data()
+            changed = False
+            for programme in data['programmes']:
+                if not programme.get('product_part_id'):
+                    try:
+                        if _ensure_product_part(programme):
+                            changed = True
+                    except Exception:  # pragma: no cover
+                        pass
+            if changed:
+                _save_data(data)
 
         today = timezone.localdate()
         programmes = [_enrich_programme(p, today) for p in data['programmes']]
@@ -567,10 +716,19 @@ class ProgrammeList(_StaffWriteMixin, APIView):
         if errors:
             return Response({'errors': errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Ensure the default robot part sub-categories exist (parts are added by users)
+        # Ensure the default OEM part categories exist (parts are added by users)
         try:
             _ensure_robot_categories()
         except Exception:  # pragma: no cover - never block programme creation
+            pass
+
+        # Create the finished-robot product Part (assembly) and sync its native BOM
+        try:
+            product_id = _create_product_part(programme)
+            if product_id:
+                programme['product_part_id'] = product_id
+                _sync_product_bom(programme)
+        except Exception:  # pragma: no cover
             pass
 
         with _STORAGE_LOCK:
@@ -629,6 +787,42 @@ class ProgrammeDetail(_StaffWriteMixin, APIView):
                 return Response(
                     {'errors': errors}, status=status.HTTP_400_BAD_REQUEST
                 )
+
+            # Allow linking an existing product Part, otherwise keep/ensure one
+            if 'product_part_id' in payload:
+                raw_part = payload.get('product_part_id')
+                if raw_part in (None, '', 0):
+                    programme['product_part_id'] = None
+                else:
+                    try:
+                        from part.models import Part
+
+                        candidate = int(raw_part)
+                        if Part.objects.filter(pk=candidate).exists():
+                            programme['product_part_id'] = candidate
+                    except (TypeError, ValueError):
+                        pass
+
+            try:
+                if not programme.get('product_part_id'):
+                    _ensure_product_part(programme)
+                else:
+                    from part.models import Part
+
+                    product = Part.objects.filter(
+                        pk=programme['product_part_id']
+                    ).first()
+                    if product:
+                        if product.name != programme['name']:
+                            product.name = programme['name']
+                        if programme.get('description'):
+                            product.description = programme['description']
+                        product.assembly = True
+                        product.salable = True
+                        product.save()
+                _sync_product_bom(programme)
+            except Exception:  # pragma: no cover
+                pass
 
             index = data['programmes'].index(existing)
             data['programmes'][index] = programme
@@ -811,6 +1005,12 @@ class ComponentList(_StaffWriteMixin, APIView):
                 )
 
             programme.setdefault('components', []).append(component)
+            try:
+                if not programme.get('product_part_id'):
+                    _ensure_product_part(programme)
+                _sync_product_bom(programme)
+            except Exception:  # pragma: no cover
+                pass
             _save_data(data)
 
         return Response(component, status=status.HTTP_201_CREATED)
@@ -866,6 +1066,10 @@ class ComponentDetail(_StaffWriteMixin, APIView):
             components = programme['components']
             index = components.index(existing)
             components[index] = component
+            try:
+                _sync_product_bom(programme)
+            except Exception:  # pragma: no cover
+                pass
             _save_data(data)
 
         return Response(component)
@@ -886,6 +1090,10 @@ class ComponentDetail(_StaffWriteMixin, APIView):
                 )
 
             programme['components'].remove(existing)
+            try:
+                _sync_product_bom(programme)
+            except Exception:  # pragma: no cover
+                pass
             _save_data(data)
 
         return Response(status=status.HTTP_204_NO_CONTENT)

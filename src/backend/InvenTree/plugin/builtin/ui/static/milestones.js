@@ -110,6 +110,14 @@ const STRINGS = {
     initRobotPartsDone: 'Default robot part sub-categories are ready.',
     defaultBomNote:
       'New programmes start with an empty BOM — add components from the Parts table or the preset catalogue; use + / − to adjust quantities or remove items as needed.',
+    productPartLabel: 'Finished robot (assembly part)',
+    noProductPart: 'No product part linked',
+    openProductPart: 'Open product part',
+    nativeBomLabel: '{count} native BOM lines',
+    buildOrdersLabel: '{count} build orders',
+    productBomSyncHint:
+      'Components linked to parts are synced to the native InvenTree BOM of this product — Sales Orders sell this assembly part, and Build Orders (生产订单) consume components from this BOM.',
+    unlinkedPartWarn: 'No linked part — not in native BOM',
     openModule: 'Open',
     moduleParts: 'Parts',
     moduleStock: 'Stock',
@@ -255,6 +263,14 @@ const STRINGS = {
     initRobotPartsDone: '默认机器人零件子类别已就绪。',
     defaultBomNote:
       '新建项目默认从空白的部件清单开始 —— 请从「零件」表选择零件或使用预置部件库添加，可用 + / − 调整数量或删除部件。',
+    productPartLabel: '整机零件（机器人型号 / Assembly）',
+    noProductPart: '未关联整机零件',
+    openProductPart: '查看整机零件',
+    nativeBomLabel: '原生 BOM {count} 行',
+    buildOrdersLabel: '生产订单 {count} 个',
+    productBomSyncHint:
+      '已关联零件的部件会同步写入该整机零件的 InvenTree 原生 BOM —— 销售订单卖的是这个整机零件，生产订单（Build Order）会按此 BOM 扣减子零件库存并产出整机库存。',
+    unlinkedPartWarn: '未关联零件（不会写入原生 BOM）',
     openModule: '打开',
     moduleParts: '零件',
     moduleStock: '库存',
@@ -804,7 +820,7 @@ function MilestoneModal({ opened, initial, onClose, onSave, t }) {
 // Add component modal (catalogue + custom form)
 // ---------------------------------------------------------------------------
 
-function ComponentAddModal({ opened, onClose, onAdd, t, partsList }) {
+function ComponentAddModal({ opened, onClose, onAdd, onAddPreset, t, partsList }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('custom');
   const [partId, setPartId] = useState('');
@@ -828,13 +844,17 @@ function ComponentAddModal({ opened, onClose, onAdd, t, partsList }) {
     setSaving(true);
     setError(null);
     try {
-      await onAdd({
-        name: t(preset.key),
-        category: preset.category,
-        qty: 1,
-        notes: '',
-        part_id: null
-      });
+      if (typeof onAddPreset === 'function') {
+        await onAddPreset(preset, t(preset.key));
+      } else {
+        await onAdd({
+          name: t(preset.key),
+          category: preset.category,
+          qty: 1,
+          notes: '',
+          part_id: null
+        });
+      }
       onClose();
     } catch (err) {
       setError(extractError(err, t('saveError')));
@@ -1340,7 +1360,11 @@ function ComponentTile({
               { size: 'xs', c: 'dimmed' },
               `🔗 ${t('noPart')}`
             )
-          : null,
+          : h(
+              M.Text,
+              { size: 'xs', c: 'orange' },
+              `⚠️ ${t('unlinkedPartWarn')}`
+            ),
       component.notes
         ? h(M.Text, { size: 'xs', c: 'dimmed' }, component.notes)
         : null,
@@ -1596,7 +1620,8 @@ function ProgrammeCard({
   onEditComponent,
   onDeleteComponent,
   onComponentQtyChange,
-  onOpenPart
+  onOpenPart,
+  onOpenManufacturing
 }) {
   const summary = programme.summary || {};
   const eta = etaInfo(summary, t);
@@ -1772,6 +1797,76 @@ function ProgrammeCard({
           `⏱️ ${eta.text}`
         )
       ),
+
+      // Finished robot product (assembly part) + native BOM sync info
+      ((product) =>
+        h(
+          M.Paper,
+          {
+            withBorder: true,
+            radius: 'md',
+            p: 'sm',
+            style: { background: '#f8f9fa' }
+          },
+          h(
+            M.Stack,
+            { gap: 4 },
+            h(
+              M.Group,
+              { justify: 'space-between', align: 'center', wrap: 'wrap' },
+              h(
+                M.Group,
+                { gap: 8, wrap: 'wrap' },
+                h('span', { style: { fontSize: 20 } }, '🤖'),
+                h(M.Text, { size: 'sm', fw: 700 }, `${t('productPartLabel')}:`),
+                product
+                  ? h(
+                      M.Button,
+                      {
+                        size: 'compact-sm',
+                        variant: 'light',
+                        color: 'blue',
+                        onClick: () => onOpenPart(product.pk)
+                      },
+                      `🔗 ${product.full_name}${product.IPN ? ` [${product.IPN}]` : ''}`
+                    )
+                  : h(M.Text, { size: 'sm', c: 'dimmed' }, t('noProductPart'))
+              ),
+              product
+                ? h(
+                    M.Group,
+                    { gap: 'xs', wrap: 'wrap' },
+                    h(
+                      M.Badge,
+                      { variant: 'light', color: 'green', radius: 'sm' },
+                      `🏬 ${t('partInStock')}: ${product.in_stock}`
+                    ),
+                    h(
+                      M.Badge,
+                      { variant: 'light', color: 'grape', radius: 'sm' },
+                      `📋 ${fmt(t('nativeBomLabel'), {
+                        count: product.bom_item_count ?? 0
+                      })}`
+                    ),
+                    h(
+                      M.Badge,
+                      {
+                        variant: 'light',
+                        color: 'orange',
+                        radius: 'sm',
+                        style: { cursor: 'pointer' },
+                        onClick: () => onOpenManufacturing()
+                      },
+                      `🏭 ${fmt(t('buildOrdersLabel'), {
+                        count: product.build_order_count ?? 0
+                      })}`
+                    )
+                  )
+                : null
+            ),
+            h(M.Text, { size: 'xs', c: 'dimmed' }, t('productBomSyncHint'))
+          )
+        ))(programme.product_part),
 
       h(M.Divider, { my: 2 }),
 
@@ -2178,6 +2273,40 @@ function MilestoneDashboard({ context }) {
     }
   };
 
+  const addPresetComponent = async (preset, displayName) => {
+    const { programmeId } = componentAddModal;
+    if (!programmeId) return;
+
+    let partId = null;
+    let partName = displayName;
+
+    try {
+      // Create (or reuse) the real InvenTree Part in the matching OEM category
+      const partResp = await api.post(`${API_BASE}parts/from-catalogue/`, {
+        name: displayName,
+        category: preset.category,
+        description: displayName
+      });
+      if (partResp.data?.pk) {
+        partId = partResp.data.pk;
+        partName = partResp.data.name || displayName;
+      }
+    } catch {
+      // Fall back to an unlinked component if part creation fails
+    }
+
+    await api.post(`${API_BASE}programmes/${programmeId}/components/`, {
+      name: partName,
+      category: preset.category,
+      qty: 1,
+      notes: '',
+      part_id: partId
+    });
+
+    await load();
+    if (partId) loadParts();
+  };
+
   const confirmDelete = async () => {
     const { type, id } = deleteTarget;
     if (type === 'programme') {
@@ -2464,7 +2593,9 @@ function MilestoneDashboard({ context }) {
                     message: t('confirmDeleteComponent')
                   }),
                 onComponentQtyChange: changeComponentQty,
-                onOpenPart: openPart
+                onOpenPart: openPart,
+                onOpenManufacturing: () =>
+                  navigateTo('/manufacturing/index/')
               })
             )
           ),
@@ -2490,6 +2621,7 @@ function MilestoneDashboard({ context }) {
       onClose: () =>
         setComponentAddModal({ opened: false, programmeId: null }),
       onAdd: addComponent,
+      onAddPreset: addPresetComponent,
       t,
       partsList
     }),

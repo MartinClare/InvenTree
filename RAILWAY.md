@@ -21,6 +21,11 @@ This fork adds:
   created and new programme BOMs start empty** — users add parts themselves (from
   the 零件 page preset panel or the BOM "Select from Parts Table" / preset catalogue)
   and adjust quantities with + / − or remove items.
+- **Native product Part + BOM**: creating a programme automatically creates a finished
+  robot **Assembly Part** (under the top-level 「整机」 category, salable for Sales Orders)
+  and keeps its native InvenTree BOM in sync with the programme's linked components
+  (quantities combined per part). This lets Sales Orders sell the whole robot and
+  Build Orders (生产订单) consume components from its BOM automatically.
 - A **combined server + worker startup script** (`contrib/container/railway-start.sh`)
   so both processes share one persistent volume on Railway. The `production` stage
   is the final stage of `contrib/container/Dockerfile`, so Railway builds the
