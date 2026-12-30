@@ -25,9 +25,30 @@ class MilestoneDashboardPlugin(UserInterfaceMixin, InvenTreePlugin):
         return [
             {
                 'key': 'milestone-dashboard',
-                'title': _('Milestones'),
+                'title': '项目里程碑',
                 'icon': 'ti:flag:outline',
                 'options': {'url': 'plugin/milestones/programme'},
+            }
+        ]
+
+    def get_ui_panels(self, request, context, **kwargs):
+        """Add a component catalogue panel to Part and Part Category pages."""
+        if not request.user.is_authenticated:
+            return []
+
+        context = context or {}
+
+        if context.get('target_model') not in ('part', 'partcategory'):
+            return []
+
+        return [
+            {
+                'key': 'component-catalogue-panel',
+                'title': '从部件库添加',
+                'icon': 'ti:box:outline',
+                'source': self.plugin_static_file(
+                    'parts_catalogue.js:getPartsCataloguePanel'
+                ),
             }
         ]
 
@@ -39,7 +60,7 @@ class MilestoneDashboardPlugin(UserInterfaceMixin, InvenTreePlugin):
         return [
             {
                 'key': 'milestone-programme',
-                'title': _('Programme Milestones'),
+                'title': '项目里程碑',
                 'source': self.plugin_static_file(
                     'milestones.js:getMilestoneDashboard'
                 ),

@@ -101,6 +101,34 @@ const STRINGS = {
     descriptionPlaceholder: 'Optional description...',
     weightedProgressHint:
       'Weighted average of milestone progress (completed = 100%).',
+    overviewTitle: 'InvenTree Data Overview',
+    overviewHint:
+      'Live summary from the InvenTree tables — click a card to open that module.',
+    openModule: 'Open',
+    moduleParts: 'Parts',
+    moduleStock: 'Stock',
+    moduleManufacturing: 'Production',
+    modulePurchasing: 'Purchasing',
+    moduleSales: 'Sales',
+    moduleCompanies: 'Companies',
+    partsHint: '{total} parts ({active} active) · {categories} categories',
+    stockHint: '{items} stock items · qty {qty} · {locations} locations',
+    manufacturingHint: '{count} build orders',
+    purchasingHint: '{count} purchase orders · {suppliers} suppliers',
+    salesHint: '{count} sales orders · {customers} customers',
+    companiesHint: '{count} companies · {manufacturers} manufacturers',
+    selectFromParts: 'Select from Parts Table',
+    selectFromPartsHint:
+      'Choose an existing part from the 零件 (Parts) table — its stock level is linked automatically.',
+    addSelectedPart: 'Add Selected Part',
+    orChoosePreset: 'Or quick-add from the preset catalogue',
+    selectPart: 'Link to InvenTree Part (optional)',
+    noPart: 'Not linked to a part',
+    partInStock: 'In stock',
+    partShortage: 'short by',
+    partSearchPlaceholder: 'Search parts...',
+    partsLoading: 'Loading parts...',
+    viewPart: 'View part',
     quantity: 'Qty',
     category: 'Category',
     customComponent: 'Custom Component',
@@ -220,6 +248,34 @@ const STRINGS = {
     namePlaceholder: '项目或里程碑名称',
     descriptionPlaceholder: '可选描述...',
     weightedProgressHint: '按里程碑权重加权计算进度（已完成 = 100%）。',
+    overviewTitle: 'InvenTree 数据总览',
+    overviewHint:
+      '来自 InvenTree 各数据表的实时统计 —— 点击卡片可跳转到对应模块（零件、库存、生产、采购、销售等）。',
+    openModule: '打开',
+    moduleParts: '零件',
+    moduleStock: '库存',
+    moduleManufacturing: '生产',
+    modulePurchasing: '采购',
+    moduleSales: '销售',
+    moduleCompanies: '公司',
+    partsHint: '{total} 个零件（{active} 个启用）· {categories} 个分类',
+    stockHint: '{items} 个库存项 · 数量 {qty} · {locations} 个库位',
+    manufacturingHint: '{count} 个生产订单',
+    purchasingHint: '{count} 个采购订单 · {suppliers} 家供应商',
+    salesHint: '{count} 个销售订单 · {customers} 家客户',
+    companiesHint: '{count} 家公司 · {manufacturers} 家制造商',
+    selectFromParts: '从零件表选择现有零件',
+    selectFromPartsHint:
+      '从「零件」表中选择已有零件作为部件，系统会自动关联并显示库存数量。',
+    addSelectedPart: '添加所选零件',
+    orChoosePreset: '或从预置部件库快速添加',
+    selectPart: '关联 InvenTree 零件（可选）',
+    noPart: '未关联零件',
+    partInStock: '库存',
+    partShortage: '缺',
+    partSearchPlaceholder: '搜索零件...',
+    partsLoading: '正在加载零件...',
+    viewPart: '查看零件',
     quantity: '数量',
     category: '类别',
     customComponent: '自定义部件',
@@ -334,6 +390,14 @@ function categoryIcon(category) {
 
 function categoryColor(category) {
   return CATEGORY_META[category]?.color || 'gray';
+}
+
+function partSelectData(partsList, t) {
+  const options = (partsList || []).map((p) => ({
+    value: String(p.pk),
+    label: `${p.full_name || p.name}${p.IPN ? ` [${p.IPN}]` : ''}`
+  }));
+  return [{ value: '', label: `— ${t('noPart')} —` }, ...options];
 }
 
 // ---------------------------------------------------------------------------
@@ -752,9 +816,10 @@ function MilestoneModal({ opened, initial, onClose, onSave, t }) {
 // Add component modal (catalogue + custom form)
 // ---------------------------------------------------------------------------
 
-function ComponentAddModal({ opened, onClose, onAdd, t }) {
+function ComponentAddModal({ opened, onClose, onAdd, t, partsList }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('custom');
+  const [partId, setPartId] = useState('');
   const [qty, setQty] = useState(1);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -764,6 +829,7 @@ function ComponentAddModal({ opened, onClose, onAdd, t }) {
     if (!opened) return;
     setName('');
     setCategory('custom');
+    setPartId('');
     setQty(1);
     setNotes('');
     setSaving(false);
@@ -778,7 +844,31 @@ function ComponentAddModal({ opened, onClose, onAdd, t }) {
         name: t(preset.key),
         category: preset.category,
         qty: 1,
-        notes: ''
+        notes: '',
+        part_id: null
+      });
+      onClose();
+    } catch (err) {
+      setError(extractError(err, t('saveError')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addSelectedPart = async () => {
+    const selected = (partsList || []).find(
+      (p) => String(p.pk) === String(partId)
+    );
+    if (!selected) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onAdd({
+        name: selected.name,
+        category: 'custom',
+        qty: 1,
+        notes: '',
+        part_id: selected.pk
       });
       onClose();
     } catch (err) {
@@ -801,7 +891,8 @@ function ComponentAddModal({ opened, onClose, onAdd, t }) {
         name: name.trim(),
         category,
         qty: Number(qty) || 1,
-        notes: notes.trim()
+        notes: notes.trim(),
+        part_id: partId ? Number(partId) : null
       });
       onClose();
     } catch (err) {
@@ -826,6 +917,37 @@ function ComponentAddModal({ opened, onClose, onAdd, t }) {
       error
         ? h(M.Alert, { color: 'red', variant: 'light' }, String(error))
         : null,
+      // Select an existing part from the InvenTree Parts table
+      h(
+        M.Box,
+        null,
+        h(M.Text, { size: 'sm', fw: 600 }, `📦 ${t('selectFromParts')}`),
+        h(M.Text, { size: 'xs', c: 'dimmed', mb: 6 }, t('selectFromPartsHint')),
+        h(
+          M.Group,
+          { align: 'flex-end', wrap: 'nowrap' },
+          h(M.Select, {
+            placeholder: t('partSearchPlaceholder'),
+            searchable: true,
+            clearable: true,
+            value: partId,
+            onChange: (value) => setPartId(value || ''),
+            data: partSelectData(partsList, t),
+            nothingFoundMessage: t('partsLoading'),
+            style: { flex: 1 }
+          }),
+          h(
+            M.Button,
+            {
+              disabled: !partId || saving,
+              loading: saving && !!partId,
+              onClick: addSelectedPart
+            },
+            `+ ${t('addSelectedPart')}`
+          )
+        )
+      ),
+      h(M.Divider, { label: t('orChoosePreset'), labelPosition: 'left' }),
       h(M.Text, { size: 'sm', fw: 600 }, t('chooseCatalogue')),
       h(M.Text, { size: 'xs', c: 'dimmed' }, t('catalogueHint')),
       h(
@@ -903,6 +1025,16 @@ function ComponentAddModal({ opened, onClose, onAdd, t }) {
               style: { width: 100 }
             })
           ),
+          h(M.Select, {
+            label: `🔗 ${t('selectPart')}`,
+            placeholder: t('partSearchPlaceholder'),
+            searchable: true,
+            clearable: true,
+            value: partId,
+            onChange: (value) => setPartId(value || ''),
+            data: partSelectData(partsList, t),
+            nothingFoundMessage: t('partsLoading')
+          }),
           h(M.TextInput, {
             label: t('notes'),
             placeholder: t('notesPlaceholder'),
@@ -929,9 +1061,10 @@ function ComponentAddModal({ opened, onClose, onAdd, t }) {
 // Edit component modal
 // ---------------------------------------------------------------------------
 
-function ComponentEditModal({ opened, initial, onClose, onSave, t }) {
+function ComponentEditModal({ opened, initial, onClose, onSave, t, partsList }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('custom');
+  const [partId, setPartId] = useState('');
   const [qty, setQty] = useState(1);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -941,6 +1074,7 @@ function ComponentEditModal({ opened, initial, onClose, onSave, t }) {
     if (!opened) return;
     setName(initial?.name || '');
     setCategory(initial?.category || 'custom');
+    setPartId(initial?.part_id ? String(initial.part_id) : '');
     setQty(initial?.qty ?? 1);
     setNotes(initial?.notes || '');
     setSaving(false);
@@ -960,7 +1094,8 @@ function ComponentEditModal({ opened, initial, onClose, onSave, t }) {
         name: name.trim(),
         category,
         qty: Number(qty) || 1,
-        notes: notes.trim()
+        notes: notes.trim(),
+        part_id: partId ? Number(partId) : null
       });
       onClose();
     } catch (err) {
@@ -1018,6 +1153,16 @@ function ComponentEditModal({ opened, initial, onClose, onSave, t }) {
             style: { width: 100 }
           })
         ),
+        h(M.Select, {
+          label: `🔗 ${t('selectPart')}`,
+          placeholder: t('partSearchPlaceholder'),
+          searchable: true,
+          clearable: true,
+          value: partId,
+          onChange: (value) => setPartId(value || ''),
+          data: partSelectData(partsList, t),
+          nothingFoundMessage: t('partsLoading')
+        }),
         h(M.TextInput, {
           label: t('notes'),
           placeholder: t('notesPlaceholder'),
@@ -1106,11 +1251,16 @@ function ComponentTile({
   staff,
   onQtyChange,
   onEdit,
-  onDelete
+  onDelete,
+  onOpenPart
 }) {
   const color = categoryColor(component.category);
   const icon = categoryIcon(component.category);
   const qty = Number(component.qty) || 1;
+  const part = component.part_detail;
+  const shortage = part
+    ? Math.max(0, qty - (Number(part.in_stock) || 0))
+    : 0;
 
   return h(
     M.Paper,
@@ -1165,6 +1315,44 @@ function ComponentTile({
           )
         )
       ),
+      part
+        ? h(
+            M.Box,
+            null,
+            h(
+              M.Button,
+              {
+                size: 'compact-xs',
+                variant: 'light',
+                color: 'cyan',
+                title: t('viewPart'),
+                onClick: () => onOpenPart(part.pk),
+                styles: {
+                  root: { height: 'auto', padding: '2px 6px' },
+                  label: { whiteSpace: 'normal', textAlign: 'left' }
+                }
+              },
+              `🔗 ${part.full_name}${part.IPN ? ` [${part.IPN}]` : ''}`
+            ),
+            h(
+              M.Text,
+              {
+                size: 'xs',
+                mt: 3,
+                fw: 500,
+                c: shortage > 0 ? 'orange' : 'green'
+              },
+              `🏬 ${t('partInStock')}: ${part.in_stock}${part.units ? ` ${part.units}` : ''}`,
+              shortage > 0 ? `（${t('partShortage')} ${shortage}）` : ''
+            )
+          )
+        : component.part_id
+          ? h(
+              M.Text,
+              { size: 'xs', c: 'dimmed' },
+              `🔗 ${t('noPart')}`
+            )
+          : null,
       component.notes
         ? h(M.Text, { size: 'xs', c: 'dimmed' }, component.notes)
         : null,
@@ -1419,7 +1607,8 @@ function ProgrammeCard({
   onAddComponent,
   onEditComponent,
   onDeleteComponent,
-  onComponentQtyChange
+  onComponentQtyChange,
+  onOpenPart
 }) {
   const summary = programme.summary || {};
   const eta = etaInfo(summary, t);
@@ -1663,7 +1852,8 @@ function ProgrammeCard({
                   onQtyChange: (c, qty) =>
                     onComponentQtyChange(programme, c, qty),
                   onEdit: (c) => onEditComponent(programme, c),
-                  onDelete: (c) => onDeleteComponent(programme, c)
+                  onDelete: (c) => onDeleteComponent(programme, c),
+                  onOpenPart: (pk) => onOpenPart(pk)
                 })
               )
             )
@@ -1737,6 +1927,8 @@ function MilestoneDashboard({ context }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [programmes, setProgrammes] = useState([]);
+  const [overview, setOverview] = useState(null);
+  const [partsList, setPartsList] = useState([]);
 
   const [programmeModal, setProgrammeModal] = useState({
     opened: false,
@@ -1778,6 +1970,134 @@ function MilestoneDashboard({ context }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Load summary counts from the main InvenTree tables (parts, stock, orders, ...)
+  const loadOverview = useCallback(async () => {
+    try {
+      const response = await api.get(`${API_BASE}overview/`);
+      setOverview(response.data || null);
+    } catch {
+      setOverview(null);
+    }
+  }, [api]);
+
+  // Load real InvenTree parts so components can be linked to the Parts table
+  const loadParts = useCallback(async () => {
+    try {
+      const response = await api.get('/api/part/', {
+        params: { limit: 500, active: true, ordering: 'name' }
+      });
+      setPartsList(response.data?.results || []);
+    } catch {
+      setPartsList([]);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    loadOverview();
+    loadParts();
+  }, [loadOverview, loadParts]);
+
+  const navigateTo = useCallback(
+    (path) => {
+      try {
+        if (typeof context.navigate === 'function') {
+          context.navigate(path);
+          return;
+        }
+      } catch {
+        // fall back to a full page navigation
+      }
+      window.location.href = `${context.host || ''}/web${path}`;
+    },
+    [context]
+  );
+
+  const openPart = useCallback(
+    (pk) => {
+      if (pk) navigateTo(`/part/${pk}/`);
+    },
+    [navigateTo]
+  );
+
+  const overviewCards = useMemo(() => {
+    if (!overview) return [];
+    return [
+      {
+        key: 'parts',
+        icon: '📦',
+        color: 'blue',
+        label: t('moduleParts'),
+        value: overview.parts?.total ?? 0,
+        hint: fmt(t('partsHint'), {
+          total: overview.parts?.total ?? 0,
+          active: overview.parts?.active ?? 0,
+          categories: overview.parts?.categories ?? 0
+        }),
+        path: '/part/'
+      },
+      {
+        key: 'stock',
+        icon: '🏬',
+        color: 'teal',
+        label: t('moduleStock'),
+        value: overview.stock?.items ?? 0,
+        hint: fmt(t('stockHint'), {
+          items: overview.stock?.items ?? 0,
+          qty: overview.stock?.quantity ?? 0,
+          locations: overview.stock?.locations ?? 0
+        }),
+        path: '/stock/'
+      },
+      {
+        key: 'manufacturing',
+        icon: '🏭',
+        color: 'orange',
+        label: t('moduleManufacturing'),
+        value: overview.manufacturing?.build_orders ?? 0,
+        hint: fmt(t('manufacturingHint'), {
+          count: overview.manufacturing?.build_orders ?? 0
+        }),
+        path: '/manufacturing/index/'
+      },
+      {
+        key: 'purchasing',
+        icon: '🛒',
+        color: 'grape',
+        label: t('modulePurchasing'),
+        value: overview.purchasing?.purchase_orders ?? 0,
+        hint: fmt(t('purchasingHint'), {
+          count: overview.purchasing?.purchase_orders ?? 0,
+          suppliers: overview.purchasing?.suppliers ?? 0
+        }),
+        path: '/purchasing/index/'
+      },
+      {
+        key: 'sales',
+        icon: '🚚',
+        color: 'cyan',
+        label: t('moduleSales'),
+        value: overview.sales?.sales_orders ?? 0,
+        hint: fmt(t('salesHint'), {
+          count: overview.sales?.sales_orders ?? 0,
+          customers: overview.sales?.customers ?? 0
+        }),
+        path: '/sales/index/'
+      },
+      {
+        key: 'companies',
+        icon: '🏢',
+        color: 'pink',
+        label: t('moduleCompanies'),
+        value: overview.companies?.total ?? 0,
+        hint: fmt(t('companiesHint'), {
+          count: overview.companies?.total ?? 0,
+          manufacturers: overview.companies?.manufacturers ?? 0
+        }),
+        path: '/purchasing/index/suppliers'
+      }
+    ];
+  }, [overview, t]);
 
   const stats = useMemo(() => {
     const total = programmes.length;
@@ -1951,6 +2271,85 @@ function MilestoneDashboard({ context }) {
       })
     ),
 
+    // InvenTree data overview (linked to the main navigation tables)
+    overviewCards.length > 0
+      ? h(
+          M.Paper,
+          { withBorder: true, radius: 'lg', p: 'md', shadow: 'xs' },
+          h(
+            M.Stack,
+            { gap: 'sm' },
+            h(
+              M.Box,
+              null,
+              h(
+                M.Group,
+                { justify: 'space-between', align: 'center', wrap: 'wrap' },
+                h(M.Text, { size: 'md', fw: 700 }, `🗂️ ${t('overviewTitle')}`),
+                h(
+                  M.Button,
+                  { size: 'xs', variant: 'subtle', onClick: loadOverview },
+                  `🔄 ${t('refresh')}`
+                )
+              ),
+              h(M.Text, { size: 'xs', c: 'dimmed', mt: 2 }, t('overviewHint'))
+            ),
+            h(
+              M.SimpleGrid,
+              { cols: { base: 1, xs: 2, md: 3 }, spacing: 'sm' },
+              overviewCards.map((card) =>
+                h(
+                  M.Paper,
+                  {
+                    key: card.key,
+                    withBorder: true,
+                    radius: 'md',
+                    p: 'sm',
+                    role: 'button',
+                    onClick: () => navigateTo(card.path),
+                    style: {
+                      cursor: 'pointer',
+                      transition: 'transform 120ms ease, box-shadow 120ms ease'
+                    },
+                    onMouseEnter: (e) => {
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                    },
+                    onMouseLeave: (e) => {
+                      e.currentTarget.style.transform = 'none';
+                    }
+                  },
+                  h(
+                    M.Stack,
+                    { gap: 2 },
+                    h(
+                      M.Group,
+                      { gap: 6, wrap: 'nowrap' },
+                      h('span', { style: { fontSize: 20 } }, card.icon),
+                      h(M.Text, { size: 'sm', fw: 700 }, card.label)
+                    ),
+                    h(
+                      M.Text,
+                      { size: '22px', fw: 700, c: card.color, lh: 1.15 },
+                      `${card.value}`
+                    ),
+                    h(
+                      M.Text,
+                      { size: 'xs', c: 'dimmed', lh: 1.35 },
+                      card.hint
+                    ),
+                    h(
+                      M.Text,
+                      { size: 'xs', fw: 600, c: card.color, mt: 2 },
+                      `${t('openModule')} →`
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      : null,
+
     // Body
     loading && programmes.length === 0
       ? h(
@@ -2023,7 +2422,8 @@ function MilestoneDashboard({ context }) {
                     id: c.id,
                     message: t('confirmDeleteComponent')
                   }),
-                onComponentQtyChange: changeComponentQty
+                onComponentQtyChange: changeComponentQty,
+                onOpenPart: openPart
               })
             )
           ),
@@ -2049,7 +2449,8 @@ function MilestoneDashboard({ context }) {
       onClose: () =>
         setComponentAddModal({ opened: false, programmeId: null }),
       onAdd: addComponent,
-      t
+      t,
+      partsList
     }),
     h(ComponentEditModal, {
       opened: componentEditModal.opened,
@@ -2057,7 +2458,8 @@ function MilestoneDashboard({ context }) {
       onClose: () =>
         setComponentEditModal({ opened: false, editing: null }),
       onSave: saveComponent,
-      t
+      t,
+      partsList
     }),
     h(ConfirmModal, {
       opened: deleteTarget.opened,

@@ -12,6 +12,8 @@ API endpoints (mounted at ``/api/milestones/``):
 - ``GET/PUT/PATCH/DELETE milestones/<mid>/``         : retrieve / update / delete a milestone
 - ``POST      programmes/<pid>/components/``         : add a component to a programme
 - ``GET/PUT/PATCH/DELETE components/<cid>/``         : retrieve / update / delete a component
+- ``GET       overview/``                            : summary counts from the main InvenTree tables
+- ``POST      parts/from-catalogue/``                : create a Part record from a preset catalogue item
 """
 
 import json
@@ -210,6 +212,23 @@ def _validate_component(payload: dict, existing: dict | None = None) -> tuple[di
 
     notes = _clean_text(payload.get('notes', base.get('notes', '')), max_length=1000)
 
+    # Optional link to a real InvenTree Part record
+    part_id = payload.get('part_id', base.get('part_id'))
+    if part_id in (None, '', 0):
+        part_id = None
+    else:
+        try:
+            part_id = int(part_id)
+        except (TypeError, ValueError):
+            errors.append('part_id: invalid part id')
+            part_id = None
+        else:
+            from part.models import Part
+
+            if not Part.objects.filter(pk=part_id).exists():
+                errors.append('part_id: part not found')
+                part_id = None
+
     component = {
         **base,
         'id': base.get('id') or _new_id(),
@@ -217,6 +236,7 @@ def _validate_component(payload: dict, existing: dict | None = None) -> tuple[di
         'category': category,
         'qty': qty,
         'notes': notes,
+        'part_id': part_id,
     }
 
     return component, errors
@@ -403,6 +423,41 @@ def _enrich_programme(programme: dict, today: date | None = None) -> dict:
 
     components = [dict(c) for c in (programme.get('components') or [])]
     component_qty = sum(int(c.get('qty') or 1) for c in components)
+
+    # Enrich components which are linked to real InvenTree parts (with stock levels)
+    part_ids = {c.get('part_id') for c in components if c.get('part_id')}
+
+    if part_ids:
+        from django.db.models import Sum
+
+        from part.models import Part
+        from stock.models import StockItem
+
+        part_map = {p.pk: p for p in Part.objects.filter(pk__in=part_ids)}
+        stock_map = {
+            row['part_id']: row['total'] or 0
+            for row in StockItem.objects.filter(part_id__in=part_ids)
+            .values('part_id')
+            .annotate(total=Sum('quantity'))
+        }
+
+        for component in components:
+            part = part_map.get(component.get('part_id'))
+
+            if part:
+                component['part_detail'] = {
+                    'pk': part.pk,
+                    'name': part.name,
+                    'full_name': getattr(part, 'full_name', None) or part.name,
+                    'IPN': getattr(part, 'IPN', '') or '',
+                    'in_stock': float(stock_map.get(part.pk, 0) or 0),
+                    'units': getattr(part, 'units', '') or '',
+                }
+            else:
+                component['part_detail'] = None
+    else:
+        for component in components:
+            component['part_detail'] = None
 
     result = dict(programme)
     result['milestones'] = milestones
@@ -805,7 +860,148 @@ class ComponentDetail(_StaffWriteMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class PartFromCatalogue(_StaffWriteMixin, APIView):
+    """Create a real InvenTree Part from a component catalogue preset."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    CATEGORY_ROOT = '机器人部件'
+
+    CATEGORY_NAMES = {
+        'body': '表皮 / 外观',
+        'frame': '结构 / 骨架',
+        'motion': '驱动 / 电机',
+        'control': '控制 / 电子',
+        'sensor': '传感器',
+        'power': '电源 / 电池',
+        'audio': '语音 / 音频',
+        'thermal': '加热 / 温控',
+        'light': '灯光',
+        'packaging': '包装',
+        'custom': '其他',
+    }
+
+    @staticmethod
+    def _serialize(part, created: bool) -> dict:
+        return {
+            'pk': part.pk,
+            'name': part.name,
+            'full_name': getattr(part, 'full_name', None) or part.name,
+            'IPN': getattr(part, 'IPN', '') or '',
+            'created': created,
+            'category': part.category.name if part.category else '',
+        }
+
+    def post(self, request):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        name = _clean_text(payload.get('name'), max_length=200)
+
+        if not name:
+            return Response(
+                {'errors': ['name: this field is required']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        category_key = (
+            _clean_text(payload.get('category', 'custom'), max_length=50).lower()
+            or 'custom'
+        )
+        description = _clean_text(payload.get('description', ''), max_length=500)
+        ipn = _clean_text(payload.get('ipn', ''), max_length=100)
+
+        from part.models import Part, PartCategory
+
+        existing = Part.objects.filter(name__iexact=name).first()
+        if existing:
+            return Response(self._serialize(existing, created=False))
+
+        root, _ = PartCategory.objects.get_or_create(name=self.CATEGORY_ROOT)
+        child_name = self.CATEGORY_NAMES.get(
+            category_key, self.CATEGORY_NAMES['custom']
+        )
+        category = PartCategory.objects.filter(name=child_name, parent=root).first()
+        if not category:
+            category = PartCategory.objects.create(name=child_name, parent=root)
+
+        part = Part.objects.create(
+            name=name,
+            description=description or name,
+            category=category,
+            IPN=ipn or None,
+            active=True,
+            component=True,
+            purchaseable=True,
+            salable=False,
+        )
+
+        return Response(self._serialize(part, created=True), status=status.HTTP_201_CREATED)
+
+
+class InvenTreeOverview(APIView):
+    """Return summary counts from the main InvenTree tables for the dashboard."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from django.db.models import Sum
+
+        from build.models import Build
+        from common.models import ProjectCode
+        from company.models import Company
+        from order.models import PurchaseOrder, SalesOrder
+        from part.models import Part, PartCategory
+        from stock.models import StockItem, StockLocation
+
+        stock_total = StockItem.objects.aggregate(total=Sum('quantity'))['total']
+
+        data = {
+            'parts': {
+                'total': Part.objects.count(),
+                'active': Part.objects.filter(active=True).count(),
+                'categories': PartCategory.objects.count(),
+            },
+            'stock': {
+                'items': StockItem.objects.count(),
+                'quantity': float(stock_total or 0),
+                'locations': StockLocation.objects.count(),
+            },
+            'manufacturing': {
+                'build_orders': Build.objects.count(),
+            },
+            'purchasing': {
+                'purchase_orders': PurchaseOrder.objects.count(),
+                'suppliers': Company.objects.filter(is_supplier=True).count(),
+            },
+            'sales': {
+                'sales_orders': SalesOrder.objects.count(),
+                'customers': Company.objects.filter(is_customer=True).count(),
+            },
+            'companies': {
+                'total': Company.objects.count(),
+                'manufacturers': Company.objects.filter(is_manufacturer=True).count(),
+            },
+            'project_codes': ProjectCode.objects.count(),
+        }
+
+        return Response(data)
+
+
 milestone_api_urls = [
+    path(
+        'overview/',
+        InvenTreeOverview.as_view(),
+        name='api-milestone-overview',
+    ),
+    path(
+        'parts/from-catalogue/',
+        PartFromCatalogue.as_view(),
+        name='api-milestone-part-from-catalogue',
+    ),
     path(
         'programmes/',
         ProgrammeList.as_view(),
