@@ -118,6 +118,8 @@ const STRINGS = {
     productBomSyncHint:
       'Components linked to parts are synced to the native InvenTree BOM of this product — Sales Orders sell this assembly part, and Build Orders (生产订单) consume components from this BOM.',
     unlinkedPartWarn: 'No linked part — not in native BOM',
+    guideButton: 'User Guide',
+    guideTitle: 'User Guide — Robot Product & BOM Workflow',
     openModule: 'Open',
     moduleParts: 'Parts',
     moduleStock: 'Stock',
@@ -271,6 +273,8 @@ const STRINGS = {
     productBomSyncHint:
       '已关联零件的部件会同步写入该整机零件的 InvenTree 原生 BOM —— 销售订单卖的是这个整机零件，生产订单（Build Order）会按此 BOM 扣减子零件库存并产出整机库存。',
     unlinkedPartWarn: '未关联零件（不会写入原生 BOM）',
+    guideButton: '使用指南',
+    guideTitle: '使用指南 — 机器人产品与 BOM 流程',
     openModule: '打开',
     moduleParts: '零件',
     moduleStock: '库存',
@@ -338,6 +342,147 @@ function getTranslator(context) {
   const lang = locale.startsWith('zh') ? 'zh' : 'en';
   return (key) => STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key;
 }
+
+// ---------------------------------------------------------------------------
+// Built-in user guide (shown in the dashboard "使用指南" modal)
+// ---------------------------------------------------------------------------
+
+const GUIDE_SECTIONS = {
+  zh: [
+    {
+      title: '🔑 登录与账号',
+      items: [
+        '使用管理员账号登录后，可在「设置 → 管理控制台 → 用户/权限」中添加用户并分配角色权限。',
+        '修改密码：点击右上角用户名 → 修改密码。'
+      ]
+    },
+    {
+      title: '📦 零件（OEM 部件）',
+      items: [
+        '默认零件类别（顶级）：头雕、假发、身体、服装、手脚配件、包装盒、其他；另有「整机」类别用于机器人成品。',
+        '新增零件：进入「零件」→ 添加零件；或打开任一零件详情页 → 左侧「从部件库添加」→ 点击 OEM 预设（头雕 3D 建模/白模/成品/已安装电机、假发、身体、服装、包装盒等）自动创建真实零件。',
+        '管理员（admin / 职员）可直接删除任何零件，包括启用中或被 BOM 引用的零件；删除会级联清理相关 BOM/库存记录且不可恢复。'
+      ]
+    },
+    {
+      title: '🤖 新建机器人型号（项目里程碑）',
+      items: [
+        '进入顶部「项目里程碑」→「+ 新建项目」，填写机器人型号名称、开始/目标日期。',
+        '保存后系统会自动在「零件 → 整机」下创建一个 Assembly 整机零件并关联到项目，用于销售和生产。',
+        '在项目里添加里程碑（目标日期、实际日期、进度%、权重），系统自动计算加权进度、目标偏差和预计完成时间（ETA）。'
+      ]
+    },
+    {
+      title: '🧩 部件清单（BOM）',
+      items: [
+        '在项目卡片「部件清单」点击「+ 添加部件」：',
+        '① 从「零件」表选择现有零件（推荐）→ 自动关联并显示实时库存与缺料；',
+        '② 点击 OEM 预置部件 → 自动创建/复用真实零件并加入清单；',
+        '③ 自定义部件（名称/类别/数量/备注，可选关联已有零件）。',
+        '用 − / + 调整数量，或编辑/删除部件；已关联零件的部件会自动同步到整机零件的原生 BOM（同一零件多行会自动合并数量）。',
+        '⚠️ 未关联零件的部件会提示「不会写入原生 BOM」，请点编辑选择对应零件。'
+      ]
+    },
+    {
+      title: '🚚 销售订单（卖整机）',
+      items: [
+        '进入「销售」→ 销售订单 → 新建订单。',
+        '订单行选择「整机」类别下对应的机器人型号 Part（整机）并填写数量。'
+      ]
+    },
+    {
+      title: '🏭 生产订单（生产组装）',
+      items: [
+        '进入「生产」→ 生产订单 → 新建，选择机器人型号整机 Part 和数量。',
+        '生产订单会按该整机的原生 BOM 自动计算所需的头雕、假发、身体、服装、包装盒等子零件。',
+        '分配子零件库存 → 消耗 → 完成生产后，整机库存自动增加。'
+      ]
+    },
+    {
+      title: '🛒 采购与库存',
+      items: [
+        '向 OEM 采购头雕/假发/身体等：使用「采购」→ 采购订单，采购对象是子零件。',
+        '「库存」分别统计子零件库存和整机库存；项目里程碑上方的「InvenTree 数据总览」显示各模块实时数量并可点击跳转。'
+      ]
+    },
+    {
+      title: '❓ 常见问题',
+      items: [
+        '删除零件按钮灰色：请确认使用管理员账号（admin / staff）登录；管理员可直接删除启用中的零件。',
+        '修改数量后原生 BOM 未变化：确认部件已关联零件（卡片显示 🔗 零件名及库存）；未关联的请先编辑并选择零件。',
+        '请优先在「项目里程碑」里维护部件清单；直接改整机原生 BOM 后，下次修改项目清单时会被项目清单同步覆盖。',
+        '页面提示「加载模块失败」：先刷新页面；如仍失败请通知管理员检查服务状态。'
+      ]
+    }
+  ],
+  en: [
+    {
+      title: '🔑 Login & Accounts',
+      items: [
+        'Login as an administrator, then add users under Settings → Admin Center → Users / Access.',
+        'Change password from the user menu (top right) → Change Password.'
+      ]
+    },
+    {
+      title: '📦 Parts (OEM components)',
+      items: [
+        'Default top-level categories: Head Sculpt, Wig, Body, Clothing, Hands/Feet & Accessories, Packaging, Other. A separate 「整机」 category holds finished robot products.',
+        'Add parts via Parts → Add Part, or open any Part page → 「从部件库添加」 panel → click an OEM preset (Head sculpt 3D modelling / white prototype / production / motor installed, wig, body, clothing, packaging...) to create a real part.',
+        'Administrators (admin / staff) can force-delete any part, including active or BOM-referenced parts. Deletion cascades related BOM/stock records and cannot be undone.'
+      ]
+    },
+    {
+      title: '🤖 New robot model (Programme Milestones)',
+      items: [
+        'Open 项目里程碑 → New Programme, enter the robot model name and start/target dates.',
+        'The system automatically creates a finished-robot Assembly Part under Parts → 整机 and links it to the programme.',
+        'Add milestones (target date, actual date, progress %, weight) — weighted progress, variance and ETA are calculated automatically.'
+      ]
+    },
+    {
+      title: '🧩 Bill of Materials (BOM)',
+      items: [
+        'In the programme card BOM section click Add Component:',
+        '① Select from Parts Table (recommended) — linked part with live stock & shortage warning;',
+        '② Click an OEM preset — creates/reuses a real part in its category and adds it to the BOM;',
+        '③ Custom component (name / category / qty / notes, optional linked part).',
+        'Use − / + to change quantity, edit or remove items. Components linked to parts are automatically synced into the product part\'s native InvenTree BOM (duplicate parts are combined).',
+        '⚠️ Components without a linked part show "not in native BOM" — edit them to pick a part.'
+      ]
+    },
+    {
+      title: '🚚 Sales Orders (sell the complete robot)',
+      items: [
+        'Go to Sales → Sales Orders → create a new order.',
+        'Choose the finished robot Assembly Part (under 「整机」) on the order line and set the quantity.'
+      ]
+    },
+    {
+      title: '🏭 Production (Build Orders)',
+      items: [
+        'Go to Production → Build Orders → new build order, select the robot Assembly Part and quantity.',
+        'The build order calculates required sub-parts from the native BOM (head sculpt, wig, body, clothing, packaging...).',
+        'Allocate component stock → consume → complete build — finished robot stock increases automatically.'
+      ]
+    },
+    {
+      title: '🛒 Purchasing & Stock',
+      items: [
+        'Purchase OEM components with Purchasing → Purchase Orders.',
+        'Stock tracks components and finished robots separately. The InvenTree Data Overview on 项目里程碑 shows live module counts and links to each module.'
+      ]
+    },
+    {
+      title: '❓ FAQ',
+      items: [
+        'Delete button greyed out: make sure you are logged in as admin / staff — admins can delete active parts directly.',
+        'Native BOM not updated after changing quantity: make sure the component is linked to a Part (shows 🔗 part name & stock).',
+        'Maintain the BOM via 项目里程碑; editing the native BOM directly on the Part page will be overwritten the next time the programme BOM changes.',
+        'If a module fails to load, refresh the page first; contact the administrator if it persists.'
+      ]
+    }
+  ]
+};
 
 function fmt(template, vars) {
   return String(template).replace(/\{(\w+)\}/g, (match, key) =>
@@ -1999,6 +2144,56 @@ function ProgrammeCard({
 }
 
 // ---------------------------------------------------------------------------
+// User guide modal
+// ---------------------------------------------------------------------------
+
+function GuideModal({ opened, onClose, t, context }) {
+  const locale = String(context?.locale || '').toLowerCase();
+  const lang = locale.startsWith('zh') ? 'zh' : 'en';
+  const sections = GUIDE_SECTIONS[lang] || GUIDE_SECTIONS.en;
+
+  return h(
+    M.Modal,
+    {
+      opened,
+      onClose,
+      title: `📘 ${t('guideTitle')}`,
+      size: 'xl',
+      centered: true,
+      styles: { body: { maxHeight: '75vh', overflowY: 'auto' } }
+    },
+    h(
+      M.Stack,
+      { gap: 'sm' },
+      sections.map((section) =>
+        h(
+          M.Paper,
+          {
+            key: section.title,
+            withBorder: true,
+            radius: 'md',
+            p: 'sm',
+            shadow: 'xs'
+          },
+          h(
+            M.Stack,
+            { gap: 4 },
+            h(M.Text, { size: 'sm', fw: 700 }, section.title),
+            section.items.map((item, index) =>
+              h(
+                M.Text,
+                { key: index, size: 'sm', c: 'dimmed', lh: 1.5 },
+                item
+              )
+            )
+          )
+        )
+      )
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Main dashboard
 // ---------------------------------------------------------------------------
 
@@ -2014,6 +2209,7 @@ function MilestoneDashboard({ context }) {
   const [partsList, setPartsList] = useState([]);
   const [initializing, setInitializing] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const [programmeModal, setProgrammeModal] = useState({
     opened: false,
@@ -2350,6 +2546,15 @@ function MilestoneDashboard({ context }) {
         { gap: 'xs' },
         h(
           M.Button,
+          {
+            variant: 'light',
+            color: 'blue',
+            onClick: () => setGuideOpen(true)
+          },
+          `📘 ${t('guideButton')}`
+        ),
+        h(
+          M.Button,
           { variant: 'default', onClick: load, loading },
           `🔄 ${t('refresh')}`
         ),
@@ -2641,6 +2846,12 @@ function MilestoneDashboard({ context }) {
         setDeleteTarget({ opened: false, type: null, id: null, message: '' }),
       onConfirm: confirmDelete,
       t
+    }),
+    h(GuideModal, {
+      opened: guideOpen,
+      onClose: () => setGuideOpen(false),
+      t,
+      context
     })
   );
 }
