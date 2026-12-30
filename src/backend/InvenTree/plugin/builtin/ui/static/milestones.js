@@ -104,12 +104,12 @@ const STRINGS = {
     overviewTitle: 'InvenTree Data Overview',
     overviewHint:
       'Live summary from the InvenTree tables — click a card to open that module.',
-    initRobotParts: 'Initialize robot categories & parts',
+    initRobotParts: 'Initialize robot part categories',
     initRobotPartsHint:
-      'Create the default 「机器人部件」 categories and 22 robot parts (also created automatically when adding a new programme).',
-    initRobotPartsDone: 'Default robot categories and parts are ready.',
+      'Create the default 「机器人部件」 root category and its 11 sub-categories (no parts are created — users add parts themselves).',
+    initRobotPartsDone: 'Default robot part sub-categories are ready.',
     defaultBomNote:
-      'New programmes are pre-filled with the default robot BOM — use + / − to adjust quantities or remove items as needed.',
+      'New programmes start with an empty BOM — add components from the Parts table or the preset catalogue; use + / − to adjust quantities or remove items as needed.',
     openModule: 'Open',
     moduleParts: 'Parts',
     moduleStock: 'Stock',
@@ -257,12 +257,12 @@ const STRINGS = {
     overviewTitle: 'InvenTree 数据总览',
     overviewHint:
       '来自 InvenTree 各数据表的实时统计 —— 点击卡片可跳转到对应模块（零件、库存、生产、采购、销售等）。',
-    initRobotParts: '初始化机器人默认零件类别与零件',
+    initRobotParts: '初始化机器人默认零件类别',
     initRobotPartsHint:
-      '一键创建「机器人部件」下的默认零件类别与 22 个机器人零件（新建项目时也会自动创建并预填到部件清单）。',
-    initRobotPartsDone: '默认机器人零件类别与零件已就绪。',
+      '创建「机器人部件」根类别及其 11 个默认子类别（不会自动创建零件，零件由用户自行添加）。',
+    initRobotPartsDone: '默认机器人零件子类别已就绪。',
     defaultBomNote:
-      '新建项目会自动预填默认机器人部件清单，可直接用 + / − 调整数量或删除部件。',
+      '新建项目默认从空白的部件清单开始 —— 请从「零件」表选择零件或使用预置部件库添加，可用 + / − 调整数量或删除部件。',
     openModule: '打开',
     moduleParts: '零件',
     moduleStock: '库存',

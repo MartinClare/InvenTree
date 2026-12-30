@@ -540,53 +540,6 @@ def _ensure_robot_categories() -> tuple:
     return root, categories
 
 
-def _seed_robot_parts() -> list:
-    """Ensure the default robot parts exist (creating categories as needed).
-
-    Returns a list of ``(key, name, category_key, default_qty, part)`` tuples.
-    """
-    from part.models import Part
-
-    _, categories = _ensure_robot_categories()
-
-    results = []
-    for key, name, category_key, qty, ipn, description in ROBOT_CATALOGUE:
-        part = Part.objects.filter(name__iexact=name).first()
-        if not part:
-            part = Part.objects.filter(IPN=ipn).first()
-        if not part:
-            part = Part.objects.create(
-                name=name,
-                description=description,
-                category=categories.get(category_key) or categories['custom'],
-                IPN=ipn,
-                active=True,
-                component=True,
-                purchaseable=True,
-                salable=False,
-            )
-        results.append((key, name, category_key, qty, part))
-
-    return results
-
-
-def _default_robot_components() -> list:
-    """Build a default BOM component list linked to the default robot parts."""
-    components = []
-    for _key, name, category_key, qty, part in _seed_robot_parts():
-        components.append(
-            {
-                'id': _new_id(),
-                'name': name,
-                'category': category_key,
-                'qty': qty,
-                'notes': '',
-                'part_id': part.pk,
-            }
-        )
-    return components
-
-
 def _find_programme(data: dict, programme_id: str) -> dict | None:
     for programme in data['programmes']:
         if programme.get('id') == programme_id:
@@ -649,12 +602,11 @@ class ProgrammeList(_StaffWriteMixin, APIView):
         if errors:
             return Response({'errors': errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Populate new programmes with the default robot BOM (can be disabled)
-        if payload.get('default_components', True):
-            try:
-                programme['components'] = _default_robot_components()
-            except Exception:  # pragma: no cover - never block programme creation
-                programme['components'] = []
+        # Ensure the default robot part sub-categories exist (parts are added by users)
+        try:
+            _ensure_robot_categories()
+        except Exception:  # pragma: no cover - never block programme creation
+            pass
 
         with _STORAGE_LOCK:
             data = _load_data()
@@ -1018,11 +970,8 @@ class PartFromCatalogue(_StaffWriteMixin, APIView):
         if existing:
             return Response(self._serialize(existing, created=False))
 
-        root, _ = PartCategory.objects.get_or_create(name=ROBOT_CATEGORY_ROOT)
-        child_name = ROBOT_CATEGORIES.get(category_key, ROBOT_CATEGORIES['custom'])
-        category = PartCategory.objects.filter(name=child_name, parent=root).first()
-        if not category:
-            category = PartCategory.objects.create(name=child_name, parent=root)
+        _, categories = _ensure_robot_categories()
+        category = categories.get(category_key) or categories['custom']
 
         part = Part.objects.create(
             name=name,
@@ -1039,7 +988,7 @@ class PartFromCatalogue(_StaffWriteMixin, APIView):
 
 
 class RobotDefaults(_StaffWriteMixin, APIView):
-    """Ensure the default robot part categories and parts exist."""
+    """Ensure the default robot part category tree exists (no parts are created)."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1048,13 +997,12 @@ class RobotDefaults(_StaffWriteMixin, APIView):
         if denied:
             return denied
 
-        parts = _seed_robot_parts()
+        _ensure_robot_categories()
 
         return Response(
             {
                 'root_category': ROBOT_CATEGORY_ROOT,
                 'categories': len(ROBOT_CATEGORIES) + 1,
-                'parts': len(parts),
             },
             status=status.HTTP_200_OK,
         )
@@ -1067,6 +1015,12 @@ class InvenTreeOverview(APIView):
 
     def get(self, request):
         from django.db.models import Sum
+
+        # Make sure the default robot part sub-categories are present
+        try:
+            _ensure_robot_categories()
+        except Exception:  # pragma: no cover
+            pass
 
         from build.models import Build
         from common.models import ProjectCode
