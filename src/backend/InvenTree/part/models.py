@@ -606,10 +606,16 @@ class Part(
     def delete(self, **kwargs):
         """Custom delete method for the Part model.
 
+        Arguments:
+            force: If True, bypass the deletion checks (admin only, enforced by the API)
+
         Raises:
             ValidationError: If the part cannot be deleted (see check_delete)
         """
-        self.check_delete()
+        force = kwargs.pop('force', False)
+
+        if not force:
+            self.check_delete()
 
         super().delete()
 

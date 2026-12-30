@@ -9,7 +9,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from django_filters.rest_framework.filterset import FilterSet
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, extend_schema_field
-from rest_framework import serializers
+from rest_framework import serializers, status
 from rest_framework.response import Response
 
 import common.filters
@@ -1105,6 +1105,22 @@ class PartDetail(PartMixin, OutputOptionsMixin, RetrieveUpdateDestroyAPI):
     """API endpoint for detail view of a single Part object."""
 
     output_options = PartOutputOptions
+
+    def destroy(self, request, *args, **kwargs):
+        """Delete a Part object.
+
+        Admin users (staff / superuser) may force-delete any part, bypassing the
+        active / locked / used-in-assembly restrictions. Related records (BOM
+        items, stock items, build orders, ...) are cascaded by the database.
+        """
+        user = request.user
+
+        if user and user.is_authenticated and (user.is_superuser or user.is_staff):
+            instance = self.get_object()
+            instance.delete(force=True)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        return super().destroy(request, *args, **kwargs)
 
     def update(self, request, *args, **kwargs):
         """Custom update functionality for Part instance.
