@@ -17,6 +17,26 @@ class MilestoneDashboardPlugin(UserInterfaceMixin, InvenTreePlugin):
     )
     VERSION = '1.0.0'
 
+    def get_ui_dashboard_items(self, request, context, **kwargs):
+        """Add the 'Useful Tools' widget to the main Dashboard."""
+        if not request.user.is_authenticated:
+            return []
+
+        return [
+            {
+                'key': 'useful-tools',
+                'title': '常用工具 / Useful Tools',
+                'description': (
+                    'Quick access to 项目里程碑, parts, stock, production, '
+                    'purchasing, sales and the user guide'
+                ),
+                'source': self.plugin_static_file(
+                    'milestones.js:getDashboardTools'
+                ),
+                'options': {'width': 12, 'height': 4},
+            }
+        ]
+
     def get_ui_navigation_items(self, request, context, **kwargs):
         """Add a navigation tab linking to the milestone dashboard."""
         if not request.user.is_authenticated:

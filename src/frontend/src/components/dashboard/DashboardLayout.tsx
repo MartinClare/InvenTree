@@ -269,13 +269,28 @@ export default function DashboardLayout() {
       });
     }
 
+    // Default "Useful Tools" widget (provided by the milestones plugin)
+    layouts.push({
+      w: 12,
+      h: 4,
+      x: 0,
+      y: 4,
+      i: 'p-milestones-useful-tools',
+      minW: 6,
+      minH: 3,
+      moved: false,
+      static: false
+    });
+
     return {
       lg: layouts
     };
   }, [user]);
   const defaultWidgets = useMemo(() => {
     // Only superusers can view the "news" widget (matches defaultLayouts)
-    const loadWigs = user.isSuperuser() ? ['news', 'gstart'] : ['gstart'];
+    const loadWigs = user.isSuperuser()
+      ? ['news', 'gstart', 'p-milestones-useful-tools']
+      : ['gstart', 'p-milestones-useful-tools'];
 
     return loadWigs
       .map((lwid: string) =>

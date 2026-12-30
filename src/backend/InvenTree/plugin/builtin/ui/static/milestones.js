@@ -120,6 +120,8 @@ const STRINGS = {
     unlinkedPartWarn: 'No linked part — not in native BOM',
     guideButton: 'User Guide',
     guideTitle: 'User Guide — Robot Product & BOM Workflow',
+    dashboardToolsTitle: 'Useful Tools',
+    dashboardToolsHint: 'Quick access to robot products, parts, stock, production, purchasing and sales',
     openModule: 'Open',
     moduleParts: 'Parts',
     moduleStock: 'Stock',
@@ -275,6 +277,8 @@ const STRINGS = {
     unlinkedPartWarn: '未关联零件（不会写入原生 BOM）',
     guideButton: '使用指南',
     guideTitle: '使用指南 — 机器人产品与 BOM 流程',
+    dashboardToolsTitle: '常用工具',
+    dashboardToolsHint: '快速进入项目里程碑、零件、库存、生产、采购与销售',
     openModule: '打开',
     moduleParts: '零件',
     moduleStock: '库存',
@@ -2867,6 +2871,164 @@ function MilestoneDashboard({ context }) {
       context
     })
   );
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard "Useful Tools" widget (rendered on the main Dashboard)
+// ---------------------------------------------------------------------------
+
+function DashboardTools({ context }) {
+  const t = useMemo(() => getTranslator(context), [context?.locale]);
+  const [overview, setOverview] = useState(null);
+  const api = context.api;
+
+  const navigateTo = useCallback(
+    (path) => {
+      try {
+        if (typeof context.navigate === 'function') {
+          context.navigate(path);
+          return;
+        }
+      } catch {
+        // fall back to a full page navigation
+      }
+      window.location.href = `${context.host || ''}/web${path}`;
+    },
+    [context]
+  );
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get(`${API_BASE}overview/`)
+      .then((res) => {
+        if (alive) setOverview(res.data || null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [api]);
+
+  const tools = [
+    {
+      key: 'milestones',
+      icon: '🤖',
+      label: t('title'),
+      color: 'blue',
+      path: '/plugin/milestones/programme'
+    },
+    {
+      key: 'parts',
+      icon: '📦',
+      label: t('moduleParts'),
+      color: 'blue',
+      path: '/part/',
+      count: overview?.parts?.total
+    },
+    {
+      key: 'stock',
+      icon: '🏬',
+      label: t('moduleStock'),
+      color: 'teal',
+      path: '/stock/',
+      count: overview?.stock?.items
+    },
+    {
+      key: 'manufacturing',
+      icon: '🏭',
+      label: t('moduleManufacturing'),
+      color: 'orange',
+      path: '/manufacturing/index/',
+      count: overview?.manufacturing?.build_orders
+    },
+    {
+      key: 'purchasing',
+      icon: '🛒',
+      label: t('modulePurchasing'),
+      color: 'grape',
+      path: '/purchasing/index/',
+      count: overview?.purchasing?.purchase_orders
+    },
+    {
+      key: 'sales',
+      icon: '🚚',
+      label: t('moduleSales'),
+      color: 'cyan',
+      path: '/sales/index/',
+      count: overview?.sales?.sales_orders
+    },
+    {
+      key: 'companies',
+      icon: '🏢',
+      label: t('moduleCompanies'),
+      color: 'pink',
+      path: '/purchasing/index/suppliers',
+      count: overview?.companies?.total
+    }
+  ];
+
+  return h(
+    M.Stack,
+    { gap: 8, p: 4 },
+    h(
+      M.Group,
+      { justify: 'space-between', align: 'center', wrap: 'wrap' },
+      h(
+        M.Group,
+        { gap: 8 },
+        h('span', { style: { fontSize: 22 } }, '🧰'),
+        h(M.Text, { size: 'lg', fw: 700 }, t('dashboardToolsTitle'))
+      ),
+      h(M.Text, { size: 'xs', c: 'dimmed' }, t('dashboardToolsHint'))
+    ),
+    h(
+      'div',
+      {
+        style: {
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+          gap: 8
+        }
+      },
+      tools.map((tool) =>
+        h(
+          M.Button,
+          {
+            key: tool.key,
+            variant: 'light',
+            color: tool.color,
+            onClick: () => navigateTo(tool.path),
+            styles: {
+              root: { height: 'auto', padding: '8px 10px', justifyContent: 'flex-start' },
+              label: { whiteSpace: 'normal', textAlign: 'left' }
+            }
+          },
+          h('span', { style: { marginRight: 8, fontSize: 20 } }, tool.icon),
+          h(
+            'span',
+            null,
+            h(
+              'span',
+              { style: { display: 'block', fontSize: 13, fontWeight: 600 } },
+              tool.label
+            ),
+            tool.count !== undefined && tool.count !== null
+              ? h(
+                  'span',
+                  { style: { display: 'block', fontSize: 11, opacity: 0.75 } },
+                  `${tool.count}`
+                )
+              : null
+          )
+        )
+      )
+    )
+  );
+}
+
+export function getDashboardTools(context) {
+  return h(DashboardTools, { context });
 }
 
 export function getMilestoneDashboard(context) {
