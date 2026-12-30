@@ -13,12 +13,11 @@ This fork adds:
   skin, servo motors, AI board, heating module, battery, voice module, ...), with
   quantity +/- controls and removal.
 - **Parts catalogue panel**: Part and Part Category detail pages include a
-  「从部件库添加」 panel with the same preset component catalogue; clicking a preset
-  creates a real InvenTree Part under the 「机器人部件」 category hierarchy.
-- **Default robot sub-categories**: a 「机器人部件」 root part category with 11 default
-  sub-categories (表皮/外观, 结构/骨架, 驱动/电机, 控制/电子, 传感器, 电源/电池,
-  语音/音频, 加热/温控, 灯光, 包装, 其他) is created automatically when the
-  dashboard/overview is loaded or a programme is created. **No default parts are
+  「从部件库添加」 panel with the same OEM preset catalogue; clicking a preset
+  creates a real InvenTree Part in the matching top-level category.
+- **Default OEM part categories**: 7 top-level part categories (头雕, 假发, 身体, 服装,
+  手脚配件, 包装盒, 其他 — no parent 「机器人部件」 tree) are created automatically when
+  the dashboard/overview is loaded or a programme is created. **No default parts are
   created and new programme BOMs start empty** — users add parts themselves (from
   the 零件 page preset panel or the BOM "Select from Parts Table" / preset catalogue)
   and adjust quantities with + / − or remove items.

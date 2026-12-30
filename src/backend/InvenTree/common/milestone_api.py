@@ -39,49 +39,16 @@ DUE_SOON_DAYS = 7
 
 DATE_FORMAT = '%Y-%m-%d'
 
-# Default robot component categories (created under the root part category)
-ROBOT_CATEGORY_ROOT = '机器人部件'
-
+# Default OEM part categories (created as top-level Part Categories)
 ROBOT_CATEGORIES = {
-    'body': '表皮 / 外观',
-    'frame': '结构 / 骨架',
-    'motion': '驱动 / 电机',
-    'control': '控制 / 电子',
-    'sensor': '传感器',
-    'power': '电源 / 电池',
-    'audio': '语音 / 音频',
-    'thermal': '加热 / 温控',
-    'light': '灯光',
-    'packaging': '包装',
+    'head': '头雕',
+    'wig': '假发',
+    'body': '身体',
+    'clothing': '服装',
+    'accessories': '手脚配件',
+    'packaging': '包装盒',
     'custom': '其他',
 }
-
-# Default robot component catalogue:
-# (key, name, category, default_qty, default_ipn, description)
-ROBOT_CATALOGUE = [
-    ('silicone_skin', '硅胶仿生表皮', 'body', 1, 'RB-BODY-001', '亲肤硅胶仿生表皮'),
-    ('waterproof_seal', '防水密封件', 'body', 1, 'RB-BODY-002', '防水密封件'),
-    ('internal_frame', '内部金属骨架', 'frame', 1, 'RB-FRM-001', '内部金属支撑骨架'),
-    ('outer_shell', '外壳结构件', 'frame', 1, 'RB-FRM-002', '外壳结构件'),
-    ('fasteners', '紧固件 / 螺丝', 'frame', 20, 'RB-FRM-003', '紧固件 / 螺丝'),
-    ('servo_motor', '关节伺服电机', 'motion', 12, 'RB-MOT-001', '关节驱动伺服电机'),
-    ('gearbox', '减速箱 / 传动组件', 'motion', 4, 'RB-MOT-002', '减速箱 / 传动组件'),
-    ('cooling_fan', '散热风扇', 'motion', 2, 'RB-MOT-003', '散热风扇'),
-    ('ai_board', 'AI 主控板', 'control', 1, 'RB-CTL-001', 'AI 主控板'),
-    ('harness', '线束', 'control', 1, 'RB-CTL-002', '线束'),
-    ('wifi_bt', 'WiFi / 蓝牙模块', 'control', 1, 'RB-CTL-003', 'WiFi / 蓝牙模块'),
-    ('display', '显示屏', 'control', 1, 'RB-CTL-004', '显示屏'),
-    ('touch_sensor', '触摸 / 压力传感器', 'sensor', 4, 'RB-SEN-001', '触摸 / 压力传感器'),
-    ('battery_pack', '锂电池组', 'power', 1, 'RB-PWR-001', '锂电池组'),
-    ('charging_module', '充电管理模块', 'power', 1, 'RB-PWR-002', '充电管理模块'),
-    ('mic_array', '麦克风阵列', 'audio', 1, 'RB-AUD-001', '麦克风阵列'),
-    ('speaker', '扬声器', 'audio', 2, 'RB-AUD-002', '扬声器'),
-    ('voice_module', '语音交互模块', 'audio', 1, 'RB-AUD-003', '语音交互模块'),
-    ('heating_module', '加热模块', 'thermal', 2, 'RB-THM-001', '加热模块'),
-    ('thermostat', '温控器', 'thermal', 1, 'RB-THM-002', '温控器'),
-    ('led_light', 'LED 氛围灯', 'light', 4, 'RB-LGT-001', 'LED 氛围灯'),
-    ('packaging', '包装箱 / 说明书', 'packaging', 1, 'RB-PKG-001', '包装箱 / 说明书'),
-]
 
 
 def _storage_file() -> Path:
@@ -524,20 +491,18 @@ def _enrich_programme(programme: dict, today: date | None = None) -> dict:
     return result
 
 
-def _ensure_robot_categories() -> tuple:
-    """Ensure the default robot part categories exist. Returns (root, mapping)."""
+def _ensure_robot_categories() -> dict:
+    """Ensure the default OEM part categories exist as top-level categories."""
     from part.models import PartCategory
-
-    root, _ = PartCategory.objects.get_or_create(name=ROBOT_CATEGORY_ROOT)
 
     categories = {}
     for key, name in ROBOT_CATEGORIES.items():
-        category = PartCategory.objects.filter(name=name, parent=root).first()
+        category = PartCategory.objects.filter(name=name, parent__isnull=True).first()
         if not category:
-            category = PartCategory.objects.create(name=name, parent=root)
+            category = PartCategory.objects.create(name=name, parent=None)
         categories[key] = category
 
-    return root, categories
+    return categories
 
 
 def _find_programme(data: dict, programme_id: str) -> dict | None:
@@ -970,7 +935,7 @@ class PartFromCatalogue(_StaffWriteMixin, APIView):
         if existing:
             return Response(self._serialize(existing, created=False))
 
-        _, categories = _ensure_robot_categories()
+        categories = _ensure_robot_categories()
         category = categories.get(category_key) or categories['custom']
 
         part = Part.objects.create(
@@ -988,7 +953,7 @@ class PartFromCatalogue(_StaffWriteMixin, APIView):
 
 
 class RobotDefaults(_StaffWriteMixin, APIView):
-    """Ensure the default robot part category tree exists (no parts are created)."""
+    """Ensure the default OEM part categories exist (no parts are created)."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1000,10 +965,7 @@ class RobotDefaults(_StaffWriteMixin, APIView):
         _ensure_robot_categories()
 
         return Response(
-            {
-                'root_category': ROBOT_CATEGORY_ROOT,
-                'categories': len(ROBOT_CATEGORIES) + 1,
-            },
+            {'categories': len(ROBOT_CATEGORIES)},
             status=status.HTTP_200_OK,
         )
 
