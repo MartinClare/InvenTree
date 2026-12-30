@@ -747,7 +747,9 @@ export default function PartDetail() {
           }),
           DeleteItemAction({
             hidden: !user.hasDeleteRole(UserRoles.part),
-            disabled: part.active,
+            // Admin users may force-delete any part, including active parts
+            disabled:
+              part.active && !(user.isStaff() || user.isSuperuser()),
             onClick: () => deletePart.open()
           })
         ]}
