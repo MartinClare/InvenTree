@@ -15,6 +15,11 @@ This fork adds:
 - **Parts catalogue panel**: Part and Part Category detail pages include a
   「从部件库添加」 panel with the same preset component catalogue; clicking a preset
   creates a real InvenTree Part under the 「机器人部件」 category hierarchy.
+- **Default robot categories / parts / BOM**: creating a new programme automatically
+  ensures the 「机器人部件」 part category tree (11 child categories) and 22 default
+  robot parts exist, and pre-fills the programme BOM with all 22 linked components
+  (quantities can be increased/decreased or items removed). Staff can also click
+  「初始化机器人默认零件类别与零件」 on the dashboard to create them on demand.
 - A **combined server + worker startup script** (`contrib/container/railway-start.sh`)
   so both processes share one persistent volume on Railway. The `production` stage
   is the final stage of `contrib/container/Dockerfile`, so Railway builds the

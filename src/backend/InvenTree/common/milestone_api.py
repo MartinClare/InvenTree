@@ -39,6 +39,50 @@ DUE_SOON_DAYS = 7
 
 DATE_FORMAT = '%Y-%m-%d'
 
+# Default robot component categories (created under the root part category)
+ROBOT_CATEGORY_ROOT = '机器人部件'
+
+ROBOT_CATEGORIES = {
+    'body': '表皮 / 外观',
+    'frame': '结构 / 骨架',
+    'motion': '驱动 / 电机',
+    'control': '控制 / 电子',
+    'sensor': '传感器',
+    'power': '电源 / 电池',
+    'audio': '语音 / 音频',
+    'thermal': '加热 / 温控',
+    'light': '灯光',
+    'packaging': '包装',
+    'custom': '其他',
+}
+
+# Default robot component catalogue:
+# (key, name, category, default_qty, default_ipn, description)
+ROBOT_CATALOGUE = [
+    ('silicone_skin', '硅胶仿生表皮', 'body', 1, 'RB-BODY-001', '亲肤硅胶仿生表皮'),
+    ('waterproof_seal', '防水密封件', 'body', 1, 'RB-BODY-002', '防水密封件'),
+    ('internal_frame', '内部金属骨架', 'frame', 1, 'RB-FRM-001', '内部金属支撑骨架'),
+    ('outer_shell', '外壳结构件', 'frame', 1, 'RB-FRM-002', '外壳结构件'),
+    ('fasteners', '紧固件 / 螺丝', 'frame', 20, 'RB-FRM-003', '紧固件 / 螺丝'),
+    ('servo_motor', '关节伺服电机', 'motion', 12, 'RB-MOT-001', '关节驱动伺服电机'),
+    ('gearbox', '减速箱 / 传动组件', 'motion', 4, 'RB-MOT-002', '减速箱 / 传动组件'),
+    ('cooling_fan', '散热风扇', 'motion', 2, 'RB-MOT-003', '散热风扇'),
+    ('ai_board', 'AI 主控板', 'control', 1, 'RB-CTL-001', 'AI 主控板'),
+    ('harness', '线束', 'control', 1, 'RB-CTL-002', '线束'),
+    ('wifi_bt', 'WiFi / 蓝牙模块', 'control', 1, 'RB-CTL-003', 'WiFi / 蓝牙模块'),
+    ('display', '显示屏', 'control', 1, 'RB-CTL-004', '显示屏'),
+    ('touch_sensor', '触摸 / 压力传感器', 'sensor', 4, 'RB-SEN-001', '触摸 / 压力传感器'),
+    ('battery_pack', '锂电池组', 'power', 1, 'RB-PWR-001', '锂电池组'),
+    ('charging_module', '充电管理模块', 'power', 1, 'RB-PWR-002', '充电管理模块'),
+    ('mic_array', '麦克风阵列', 'audio', 1, 'RB-AUD-001', '麦克风阵列'),
+    ('speaker', '扬声器', 'audio', 2, 'RB-AUD-002', '扬声器'),
+    ('voice_module', '语音交互模块', 'audio', 1, 'RB-AUD-003', '语音交互模块'),
+    ('heating_module', '加热模块', 'thermal', 2, 'RB-THM-001', '加热模块'),
+    ('thermostat', '温控器', 'thermal', 1, 'RB-THM-002', '温控器'),
+    ('led_light', 'LED 氛围灯', 'light', 4, 'RB-LGT-001', 'LED 氛围灯'),
+    ('packaging', '包装箱 / 说明书', 'packaging', 1, 'RB-PKG-001', '包装箱 / 说明书'),
+]
+
 
 def _storage_file() -> Path:
     """Return the path to the JSON data file (stored in the data directory)."""
@@ -480,6 +524,69 @@ def _enrich_programme(programme: dict, today: date | None = None) -> dict:
     return result
 
 
+def _ensure_robot_categories() -> tuple:
+    """Ensure the default robot part categories exist. Returns (root, mapping)."""
+    from part.models import PartCategory
+
+    root, _ = PartCategory.objects.get_or_create(name=ROBOT_CATEGORY_ROOT)
+
+    categories = {}
+    for key, name in ROBOT_CATEGORIES.items():
+        category = PartCategory.objects.filter(name=name, parent=root).first()
+        if not category:
+            category = PartCategory.objects.create(name=name, parent=root)
+        categories[key] = category
+
+    return root, categories
+
+
+def _seed_robot_parts() -> list:
+    """Ensure the default robot parts exist (creating categories as needed).
+
+    Returns a list of ``(key, name, category_key, default_qty, part)`` tuples.
+    """
+    from part.models import Part
+
+    _, categories = _ensure_robot_categories()
+
+    results = []
+    for key, name, category_key, qty, ipn, description in ROBOT_CATALOGUE:
+        part = Part.objects.filter(name__iexact=name).first()
+        if not part:
+            part = Part.objects.filter(IPN=ipn).first()
+        if not part:
+            part = Part.objects.create(
+                name=name,
+                description=description,
+                category=categories.get(category_key) or categories['custom'],
+                IPN=ipn,
+                active=True,
+                component=True,
+                purchaseable=True,
+                salable=False,
+            )
+        results.append((key, name, category_key, qty, part))
+
+    return results
+
+
+def _default_robot_components() -> list:
+    """Build a default BOM component list linked to the default robot parts."""
+    components = []
+    for _key, name, category_key, qty, part in _seed_robot_parts():
+        components.append(
+            {
+                'id': _new_id(),
+                'name': name,
+                'category': category_key,
+                'qty': qty,
+                'notes': '',
+                'part_id': part.pk,
+            }
+        )
+    return components
+
+
 def _find_programme(data: dict, programme_id: str) -> dict | None:
     for programme in data['programmes']:
         if programme.get('id') == programme_id:
@@ -541,6 +648,13 @@ class ProgrammeList(_StaffWriteMixin, APIView):
 
         if errors:
             return Response({'errors': errors}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Populate new programmes with the default robot BOM (can be disabled)
+        if payload.get('default_components', True):
+            try:
+                programme['components'] = _default_robot_components()
+            except Exception:  # pragma: no cover - never block programme creation
+                programme['components'] = []
 
         with _STORAGE_LOCK:
             data = _load_data()
@@ -865,22 +979,6 @@ class PartFromCatalogue(_StaffWriteMixin, APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
-    CATEGORY_ROOT = '机器人部件'
-
-    CATEGORY_NAMES = {
-        'body': '表皮 / 外观',
-        'frame': '结构 / 骨架',
-        'motion': '驱动 / 电机',
-        'control': '控制 / 电子',
-        'sensor': '传感器',
-        'power': '电源 / 电池',
-        'audio': '语音 / 音频',
-        'thermal': '加热 / 温控',
-        'light': '灯光',
-        'packaging': '包装',
-        'custom': '其他',
-    }
-
     @staticmethod
     def _serialize(part, created: bool) -> dict:
         return {
@@ -920,10 +1018,8 @@ class PartFromCatalogue(_StaffWriteMixin, APIView):
         if existing:
             return Response(self._serialize(existing, created=False))
 
-        root, _ = PartCategory.objects.get_or_create(name=self.CATEGORY_ROOT)
-        child_name = self.CATEGORY_NAMES.get(
-            category_key, self.CATEGORY_NAMES['custom']
-        )
+        root, _ = PartCategory.objects.get_or_create(name=ROBOT_CATEGORY_ROOT)
+        child_name = ROBOT_CATEGORIES.get(category_key, ROBOT_CATEGORIES['custom'])
         category = PartCategory.objects.filter(name=child_name, parent=root).first()
         if not category:
             category = PartCategory.objects.create(name=child_name, parent=root)
@@ -940,6 +1036,28 @@ class PartFromCatalogue(_StaffWriteMixin, APIView):
         )
 
         return Response(self._serialize(part, created=True), status=status.HTTP_201_CREATED)
+
+
+class RobotDefaults(_StaffWriteMixin, APIView):
+    """Ensure the default robot part categories and parts exist."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        denied = self._staff_denied(request)
+        if denied:
+            return denied
+
+        parts = _seed_robot_parts()
+
+        return Response(
+            {
+                'root_category': ROBOT_CATEGORY_ROOT,
+                'categories': len(ROBOT_CATEGORIES) + 1,
+                'parts': len(parts),
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class InvenTreeOverview(APIView):
@@ -1001,6 +1119,11 @@ milestone_api_urls = [
         'parts/from-catalogue/',
         PartFromCatalogue.as_view(),
         name='api-milestone-part-from-catalogue',
+    ),
+    path(
+        'robot-defaults/',
+        RobotDefaults.as_view(),
+        name='api-milestone-robot-defaults',
     ),
     path(
         'programmes/',

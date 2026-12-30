@@ -104,6 +104,12 @@ const STRINGS = {
     overviewTitle: 'InvenTree Data Overview',
     overviewHint:
       'Live summary from the InvenTree tables — click a card to open that module.',
+    initRobotParts: 'Initialize robot categories & parts',
+    initRobotPartsHint:
+      'Create the default 「机器人部件」 categories and 22 robot parts (also created automatically when adding a new programme).',
+    initRobotPartsDone: 'Default robot categories and parts are ready.',
+    defaultBomNote:
+      'New programmes are pre-filled with the default robot BOM — use + / − to adjust quantities or remove items as needed.',
     openModule: 'Open',
     moduleParts: 'Parts',
     moduleStock: 'Stock',
@@ -251,6 +257,12 @@ const STRINGS = {
     overviewTitle: 'InvenTree 数据总览',
     overviewHint:
       '来自 InvenTree 各数据表的实时统计 —— 点击卡片可跳转到对应模块（零件、库存、生产、采购、销售等）。',
+    initRobotParts: '初始化机器人默认零件类别与零件',
+    initRobotPartsHint:
+      '一键创建「机器人部件」下的默认零件类别与 22 个机器人零件（新建项目时也会自动创建并预填到部件清单）。',
+    initRobotPartsDone: '默认机器人零件类别与零件已就绪。',
+    defaultBomNote:
+      '新建项目会自动预填默认机器人部件清单，可直接用 + / − 调整数量或删除部件。',
     openModule: '打开',
     moduleParts: '零件',
     moduleStock: '库存',
@@ -1929,6 +1941,8 @@ function MilestoneDashboard({ context }) {
   const [programmes, setProgrammes] = useState([]);
   const [overview, setOverview] = useState(null);
   const [partsList, setPartsList] = useState([]);
+  const [initializing, setInitializing] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   const [programmeModal, setProgrammeModal] = useState({
     opened: false,
@@ -2019,6 +2033,21 @@ function MilestoneDashboard({ context }) {
     },
     [navigateTo]
   );
+
+  const initRobotDefaults = useCallback(async () => {
+    setInitializing(true);
+    setNotice(null);
+    try {
+      await api.post(`${API_BASE}robot-defaults/`, {});
+      setNotice(t('initRobotPartsDone'));
+      await loadOverview();
+      await loadParts();
+    } catch (err) {
+      setError(extractError(err, t('saveError')));
+    } finally {
+      setInitializing(false);
+    }
+  }, [api, loadOverview, loadParts, t]);
 
   const overviewCards = useMemo(() => {
     if (!overview) return [];
@@ -2287,12 +2316,48 @@ function MilestoneDashboard({ context }) {
                 { justify: 'space-between', align: 'center', wrap: 'wrap' },
                 h(M.Text, { size: 'md', fw: 700 }, `🗂️ ${t('overviewTitle')}`),
                 h(
-                  M.Button,
-                  { size: 'xs', variant: 'subtle', onClick: loadOverview },
-                  `🔄 ${t('refresh')}`
+                  M.Group,
+                  { gap: 'xs' },
+                  staff
+                    ? h(
+                        M.Button,
+                        {
+                          size: 'xs',
+                          variant: 'light',
+                          color: 'grape',
+                          loading: initializing,
+                          title: t('initRobotPartsHint'),
+                          onClick: initRobotDefaults
+                        },
+                        `🤖 ${t('initRobotParts')}`
+                      )
+                    : null,
+                  h(
+                    M.Button,
+                    { size: 'xs', variant: 'subtle', onClick: loadOverview },
+                    `🔄 ${t('refresh')}`
+                  )
                 )
               ),
-              h(M.Text, { size: 'xs', c: 'dimmed', mt: 2 }, t('overviewHint'))
+              h(M.Text, { size: 'xs', c: 'dimmed', mt: 2 }, t('overviewHint')),
+              h(
+                M.Text,
+                { size: 'xs', c: 'dimmed', mt: 2 },
+                `💡 ${t('defaultBomNote')}`
+              ),
+              notice
+                ? h(
+                    M.Alert,
+                    {
+                      color: 'green',
+                      variant: 'light',
+                      mt: 6,
+                      withCloseButton: true,
+                      onClose: () => setNotice(null)
+                    },
+                    String(notice)
+                  )
+                : null
             ),
             h(
               M.SimpleGrid,
