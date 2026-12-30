@@ -48,7 +48,13 @@ class MilestoneDashboardPlugin(UserInterfaceMixin, InvenTreePlugin):
                 'title': '项目里程碑',
                 'icon': 'ti:flag:outline',
                 'options': {'url': 'plugin/milestones/programme'},
-            }
+            },
+            {
+                'key': 'milestone-guide',
+                'title': '使用指南',
+                'icon': 'ti:book:outline',
+                'options': {'url': 'plugin/milestones/guide'},
+            },
         ]
 
     def get_ui_panels(self, request, context, **kwargs):
@@ -85,5 +91,13 @@ class MilestoneDashboardPlugin(UserInterfaceMixin, InvenTreePlugin):
                     'milestones.js:getMilestoneDashboard'
                 ),
                 'options': {'path': 'programme'},
-            }
+            },
+            {
+                'key': 'milestone-guide',
+                'title': '使用指南',
+                'source': self.plugin_static_file(
+                    'milestones.js:getGuidePage'
+                ),
+                'options': {'path': 'guide'},
+            },
         ]

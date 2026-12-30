@@ -2164,11 +2164,42 @@ function ProgrammeCard({
 // User guide modal
 // ---------------------------------------------------------------------------
 
-function GuideModal({ opened, onClose, t, context }) {
+function GuideSections({ context }) {
   const locale = String(context?.locale || '').toLowerCase();
   const lang = locale.startsWith('zh') ? 'zh' : 'en';
   const sections = GUIDE_SECTIONS[lang] || GUIDE_SECTIONS.en;
 
+  return h(
+    M.Stack,
+    { gap: 'sm' },
+    sections.map((section) =>
+      h(
+        M.Paper,
+        {
+          key: section.title,
+          withBorder: true,
+          radius: 'md',
+          p: 'sm',
+          shadow: 'xs'
+        },
+        h(
+          M.Stack,
+          { gap: 4 },
+          h(M.Text, { size: 'sm', fw: 700 }, section.title),
+          section.items.map((item, index) =>
+            h(
+              M.Text,
+              { key: index, size: 'sm', c: 'dimmed', lh: 1.5 },
+              item
+            )
+          )
+        )
+      )
+    )
+  );
+}
+
+function GuideModal({ opened, onClose, t, context }) {
   return h(
     M.Modal,
     {
@@ -2179,34 +2210,31 @@ function GuideModal({ opened, onClose, t, context }) {
       centered: true,
       styles: { body: { maxHeight: '75vh', overflowY: 'auto' } }
     },
+    h(GuideSections, { context })
+  );
+}
+
+function GuidePage({ context }) {
+  const t = useMemo(() => getTranslator(context), [context?.locale]);
+  return h(
+    M.Stack,
+    { gap: 'md', p: 'md' },
     h(
-      M.Stack,
-      { gap: 'sm' },
-      sections.map((section) =>
+      M.Group,
+      { gap: 'sm', wrap: 'nowrap', align: 'center' },
+      h('span', { style: { fontSize: 32 } }, '📘'),
+      h(
+        M.Box,
+        null,
+        h(M.Title, { order: 2, m: 0 }, t('guideTitle')),
         h(
-          M.Paper,
-          {
-            key: section.title,
-            withBorder: true,
-            radius: 'md',
-            p: 'sm',
-            shadow: 'xs'
-          },
-          h(
-            M.Stack,
-            { gap: 4 },
-            h(M.Text, { size: 'sm', fw: 700 }, section.title),
-            section.items.map((item, index) =>
-              h(
-                M.Text,
-                { key: index, size: 'sm', c: 'dimmed', lh: 1.5 },
-                item
-              )
-            )
-          )
+          M.Text,
+          { size: 'sm', c: 'dimmed', mt: 4 },
+          'InvenTree 使用指南（简体中文）— 机器人产品 / OEM 零件 / BOM / 生产 / 销售'
         )
       )
-    )
+    ),
+    h(GuideSections, { context })
   );
 }
 
@@ -2919,6 +2947,13 @@ function DashboardTools({ context }) {
       path: '/plugin/milestones/programme'
     },
     {
+      key: 'guide',
+      icon: '📘',
+      label: t('guideButton'),
+      color: 'indigo',
+      path: '/plugin/milestones/guide'
+    },
+    {
       key: 'parts',
       icon: '📦',
       label: t('moduleParts'),
@@ -3029,6 +3064,10 @@ function DashboardTools({ context }) {
 
 export function getDashboardTools(context) {
   return h(DashboardTools, { context });
+}
+
+export function getGuidePage(context) {
+  return h(GuidePage, { context });
 }
 
 export function getMilestoneDashboard(context) {
